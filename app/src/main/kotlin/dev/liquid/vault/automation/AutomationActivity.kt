@@ -6,6 +6,14 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
+import dev.liquid.vault.core.common.BoolSetting
+import dev.liquid.vault.core.common.ChoiceSetting
+import dev.liquid.vault.core.common.IntSetting
+import dev.liquid.vault.core.common.Setting
+import dev.liquid.vault.core.common.SettingsIo
+import dev.liquid.vault.core.common.VaultBackup
+import dev.liquid.vault.core.common.VaultSettings
+import dev.liquid.vault.settings.SettingsStore
 import dev.liquid.vault.Env
 import dev.liquid.vault.VaultApp
 import dev.liquid.vault.core.common.CheckStatus
@@ -22,6 +30,15 @@ import dev.liquid.vault.control.VaultControl
 import dev.liquid.vault.core.common.AppRecord
 import dev.liquid.vault.core.common.Place
 import dev.liquid.vault.core.common.ShellAction
+import dev.liquid.vault.bridge.AccessLog
+import dev.liquid.vault.bridge.BridgeGrants
+import dev.liquid.vault.channel.Channel
+import dev.liquid.vault.core.common.AccessEntry
+import dev.liquid.vault.core.common.AppRule
+import dev.liquid.vault.core.common.OwnFiles
+import dev.liquid.vault.core.common.Reach
+import dev.liquid.vault.core.common.VaultJson
+import dev.liquid.vault.rules.RulesStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -131,11 +148,113 @@ class AutomationActivity : ComponentActivity(), Host {
                     "vault-vpn" -> VaultControl.vpn()?.let { Outcome(true, "current=${it.current} apps=${it.apps.size}") } ?: Outcome(false, "no answer")
                     "vault-icon" -> VaultControl.setIconVisible(extras.getString("on") == "true")
                     "vault-state" -> VaultControl.state()?.let { Outcome(true, "shellBlocked=${it.shellBlocked} iconVisible=${it.iconVisible} setupVersion=${it.setupVersion}") } ?: Outcome(false, "no answer")
+                    // Phase 2 (D60): a rule as the rules screen saves it, a bridge folder lent to an app as the picker
+                    // would, and both copies' access logs counted.
+                    "rule" -> {
+                        val place = if (extras.getString("place") == "vault") Place.VAULT else Place.PERSONAL
+                        val rule = AppRule(
+                            pkg = pkg ?: "",
+                            place = place,
+                            label = pkg ?: "",
+                            own = OwnFiles.valueOf(extras.getString("own") ?: "ANDROID"),
+                            reach = Reach.valueOf(extras.getString("reach") ?: "NONE"),
+                            folders = extras.getString("folders")?.split('|')?.filter { it.isNotBlank() } ?: emptyList(),
+                            write = extras.getString("write") == "true",
+                            locked = dev.liquid.vault.core.common.LockedAccess.valueOf(extras.getString("locked") ?: "NONE"),
+                        )
+                        RulesStore.put(this@AutomationActivity, rule)
+                    }
+                    // Phase 3 (D64): the file manager's own operations, as the Files screen does them.
+                    "files-list", "files-mkdir", "files-copy", "files-move", "files-rename", "files-delete", "files-share" -> withContext(Dispatchers.IO) { files(act, extras) }
+                    "bridge-grant" -> {
+                        val folder = extras.getString("folder") ?: ""
+                        val file = extras.getString("file")
+                        val area = extras.getString("area")
+                        val b = if (extras.getString("side") == "vault") {
+                            withContext(Dispatchers.IO) { Channel.call("bridgeGrant", folder, Bundle().apply { putString("pkg", pkg); putString("file", file); putString("area", area) }) }
+                        } else {
+                            BridgeGrants.grant(this@AutomationActivity, pkg ?: "", folder, file, area)
+                        }
+                        b?.let { Outcome(true, "children=${it.getString("children")} file=${it.getString("file")}") } ?: Outcome(false, "no answer")
+                    }
+                    "access-log" -> {
+                        val mine = AccessLog.entries()
+                        val theirs = VaultControl.accessLog().mapNotNull { runCatching { VaultJson.decodeFromString(AccessEntry.serializer(), it) }.getOrNull() }
+                        fun count(list: List<AccessEntry>) = "${list.count { it.allowed }} allowed, ${list.count { !it.allowed }} refused"
+                        val probe = (mine + theirs).filter { it.callerPackage == pkg }
+                        Outcome(true, "personal bridge: ${count(mine)} · Vault bridge: ${count(theirs)}" + (pkg?.let { " · $it: ${count(probe)}" } ?: ""))
+                    }
+                    // Phase 4 (D72): the settings, as the Settings screens set them ("key" and "value"), and the backup format.
+                    "settings-set", "settings-get", "settings-export", "settings-reset", "settings-backup" -> settings(act, extras)
                     else -> Outcome(false, "unknown act $act")
                 }
             }.getOrElse { Outcome(false, it.message ?: it.javaClass.simpleName) }
             Log.i(VaultApp.LOG_TAG, "AUTOMATION-ACT u${Env.myUserId} $act ${if (outcome.ok) "OK" else "FAIL"} — ${outcome.message}")
             finish()
+        }
+    }
+
+    /** Settings for the emulator test: set one as the screens do (refused when the registry refuses it), read it, export. */
+    private fun settings(act: String, extras: Bundle): Outcome {
+        val key = extras.getString("key") ?: ""
+        val setting = VaultSettings.byKey(key)
+        fun shown(s: Setting<*>): String {
+            val v = SettingsStore.get(s)
+            val words = (v as? List<*>)?.joinToString(",") ?: v.toString()
+            return "${s.key}=$words${if (SettingsStore.isChanged(s)) " (changed)" else " (default)"}"
+        }
+        return when (act) {
+            "settings-set" -> {
+                setting ?: return Outcome(false, "no setting $key")
+                val raw = extras.getString("value") ?: ""
+                val (values, refused) = SettingsIo.read(kotlinx.serialization.json.buildJsonObject {
+                    when (setting) {
+                        is BoolSetting -> put(key, kotlinx.serialization.json.JsonPrimitive(raw.toBooleanStrictOrNull()))
+                        is IntSetting -> put(key, kotlinx.serialization.json.JsonPrimitive(raw.toIntOrNull()))
+                        is ChoiceSetting -> put(key, kotlinx.serialization.json.JsonPrimitive(raw))
+                        // Home's buttons: "files,apps,lock".
+                        is dev.liquid.vault.core.common.ListSetting -> put(key, kotlinx.serialization.json.JsonPrimitive(raw))
+                    }
+                })
+                if (refused.isNotEmpty()) return Outcome(false, "$key cannot be $raw")
+                @Suppress("UNCHECKED_CAST")
+                SettingsStore.set(setting as Setting<Any>, values.getValue(key))
+                Outcome(true, shown(setting))
+            }
+            "settings-get" -> setting?.let { Outcome(true, shown(it)) } ?: Outcome(false, "no setting $key")
+            "settings-reset" -> { SettingsStore.resetAll(); Outcome(true, "every setting at its default") }
+            // The backup as Settings › Backup writes it, read back as Restore reads it (nothing is replaced).
+            "settings-backup" -> {
+                RulesStore.load(this)
+                val text = VaultBackup.write(SettingsStore.values.value, RulesStore.file.value, Env.versionName(), System.currentTimeMillis())
+                val c = VaultBackup.read(text).getOrThrow()
+                Outcome(true, "backup: ${c.settings?.size} settings, ${c.rules?.rules?.size} rules · ${VaultBackup.describe(c, RulesStore.file.value.rules.size)}")
+            }
+            else -> Outcome(true, SettingsStore.exportText().replace(Regex("\\s+"), " "))
+        }
+    }
+
+    /** The file manager's operations for the emulator test: "side" and "path" name the item; "to" and "dir" the target. */
+    private suspend fun files(act: String, extras: Bundle): Outcome {
+        val side = dev.liquid.vault.core.common.FileSide.valueOf(extras.getString("side") ?: "PERSONAL")
+        val path = extras.getString("path") ?: ""
+        val src = dev.liquid.vault.files.FileSources.of(side)
+        return when (act) {
+            "files-list" -> src.list(path).let { items -> Outcome(true, "${items.size} items: ${items.joinToString { it.name }}") }
+            "files-mkdir" -> Outcome(true, "made ${src.mkdir(path, extras.getString("name") ?: "")}")
+            "files-rename" -> Outcome(true, "renamed to ${src.rename(path, extras.getString("name") ?: "")}")
+            "files-delete" -> { src.delete(path); Outcome(true, "deleted $path") }
+            "files-share" -> {
+                val item = src.stat(path) ?: return Outcome(false, "$path is not there")
+                val uri = dev.liquid.vault.files.Shares.offer(this, side, item)
+                grantUriPermission(extras.getString("pkg") ?: "", uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                Outcome(true, "uri=$uri")
+            }
+            else -> {
+                val item = src.stat(path) ?: return Outcome(false, "$path is not there")
+                val to = dev.liquid.vault.core.common.FileSide.valueOf(extras.getString("to") ?: "VAULT")
+                dev.liquid.vault.files.Transfers.run(dev.liquid.vault.files.TransferJob(side, listOf(item), to, extras.getString("dir") ?: "", move = act == "files-move"))
+            }
         }
     }
 }

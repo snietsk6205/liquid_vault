@@ -1,5 +1,6 @@
 package dev.liquid.vault.bridge
 
+import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.database.Cursor
@@ -19,12 +20,19 @@ import dev.liquid.vault.R
 import dev.liquid.vault.admin.Crossing
 import dev.liquid.vault.channel.Channel
 import dev.liquid.vault.core.common.AccessEntry
+import dev.liquid.vault.core.common.AccessRules
+import dev.liquid.vault.core.common.AppRule
+import dev.liquid.vault.core.common.BridgeAction
 import dev.liquid.vault.core.common.BridgeCaller
 import dev.liquid.vault.core.common.BridgeDecision
 import dev.liquid.vault.core.common.BridgeRules
 import dev.liquid.vault.core.common.DebugLog
+import dev.liquid.vault.core.common.Place
+import dev.liquid.vault.core.common.StoragePaths
 import dev.liquid.vault.core.common.VaultJson
 import dev.liquid.vault.diag.Prefs
+import dev.liquid.vault.rules.RulesStore
+import java.io.FileNotFoundException
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -36,6 +44,9 @@ import java.util.Locale
  */
 object TestFolder {
     const val NAME = "Liquid Vault test"
+
+    /** Its path inside the Vault's storage, as the bridge names it. */
+    const val PATH = "Documents/$NAME"
 
     fun dir(): File = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), NAME)
 
@@ -150,8 +161,9 @@ object AccessLog {
         recent.addLast(entry)
         while (recent.size > 200) recent.removeFirst()
         runCatching { file().appendText(VaultJson.encodeToString(AccessEntry.serializer(), entry) + "\n") }
-        val verdict = if (entry.allowed) "allowed" else "REFUSED"
-        DebugLog.event("Bridge", "[${entry.via}] ${entry.callerPackage} (user ${entry.callerUser}) ${entry.action} ${entry.document}: $verdict (${entry.reason})")
+        // Allowed calls are in the access log only: a file manager reading a folder wrote hundreds of debug lines and
+        // pushed everything else out of the report (0.3.0 on the phone). Refusals stay in the debug log too.
+        if (!entry.allowed) DebugLog.event("Bridge", "[${entry.via}] ${entry.callerPackage} (user ${entry.callerUser}) ${entry.action} ${entry.document}: REFUSED (${entry.reason})")
     }
 
     @Synchronized
@@ -159,6 +171,9 @@ object AccessLog {
         load()
         return recent.toList()
     }
+
+    /** The newest entries as JSON lines, for the other copy's access log screen. */
+    fun jsonLines(max: Int = 200): List<String> = entries().takeLast(max).map { VaultJson.encodeToString(AccessEntry.serializer(), it) }
 }
 
 /** Phase 0's allowed list for the bridge (each copy keeps its own). Liquid Vault itself is always allowed. */
@@ -214,98 +229,256 @@ object PickerFilters {
     fun isOn(): Boolean = Prefs.app.getBoolean(Prefs.B1_FILTERS_ON, false)
 }
 
-/** One file or folder a bridge shows. [relative] is its path inside the test folder ("" for the folder itself). */
-data class BridgeEntry(val name: String, val relative: String, val isDir: Boolean, val size: Long, val modified: Long, val mime: String)
+/** One file or folder a bridge shows; [path] is its path inside the other side's storage ("" for the top). */
+data class BridgeEntry(val name: String, val path: String, val isDir: Boolean, val size: Long, val modified: Long, val mime: String)
 
 /**
- * What both bridges share: one root showing the test folder, read-only in Phase 0, every call checked against
- * [BridgeRules] by calling package and written to the [AccessLog]. Document ids are "test" and "test/<path>".
+ * Phase 2's bridge (D58): a "Liquid Vault" place in the system picker showing the other side's files, as far as the
+ * rules let the calling app reach: checked by calling package ([AccessRules.decide]) on every call and logged. The
+ * files come from the other copy through the channel ([SideStore] there). Phase 3 adds a second place, the Locked
+ * folder (D65), shown only while a rule lets an app of this side reach it ([AccessRules.decideLocked]). Document ids:
+ * "root" and "p:<path>" for the other side, "locked" and "l:<path>" for the Locked folder. The Work tab (bridge A of
+ * Phase 0) stays closed (Q3).
  */
-abstract class BridgeProvider(private val via: String) : DocumentsProvider() {
-    abstract val rootTitle: String
+abstract class CrossBridgeProvider(private val via: String, private val appsPlace: Place) : DocumentsProvider() {
     abstract val rootSummary: String
-    abstract fun available(): Boolean
-    abstract fun children(relative: String): List<BridgeEntry>
-    abstract fun stat(relative: String): BridgeEntry?
-    abstract fun openRead(relative: String): ParcelFileDescriptor
+
+    /** This copy is the one this bridge belongs in. */
+    abstract fun onRightSide(): Boolean
+
+    /** Folders the system picker may always browse and read (Phase 0's test folder, so B2 and B3 still work). */
+    open val pickerFolders: Set<String> = emptySet()
+
+    /** Phase 0's document ids still held as lasting grants on the phone (R3). */
+    open fun legacyPath(documentId: String): String? = null
+
+    /** Where the Locked folder's files come from: here (personal copy) or through the channel (Vault copy). */
+    protected abstract fun lockedBackend(): dev.liquid.vault.files.FileSource
 
     override fun onCreate(): Boolean {
         context?.let { Env.init(it) }
         return true
     }
 
-    private fun relativeOf(documentId: String): String {
-        require(documentId == ROOT_DOC || documentId.startsWith("$ROOT_DOC/")) { "unknown document $documentId" }
-        return documentId.removePrefix(ROOT_DOC).removePrefix("/")
+    private enum class Area { ACROSS, LOCKED }
+
+    private data class Doc(val area: Area, val path: String)
+
+    private val authority: String get() = "${Env.app.packageName}.bridge.${if (appsPlace == Place.PERSONAL) "personal" else "vault"}"
+
+    private fun rules(): List<AppRule> = RulesStore.rules(Env.app)
+
+    private fun docOf(documentId: String): Doc = when {
+        documentId == ROOT_DOC -> Doc(Area.ACROSS, "")
+        documentId.startsWith(PREFIX) -> Doc(Area.ACROSS, StoragePaths.clean(documentId.removePrefix(PREFIX)) ?: throw FileNotFoundException(documentId))
+        documentId == LOCKED_DOC -> Doc(Area.LOCKED, "")
+        documentId.startsWith(LOCKED_PREFIX) -> Doc(Area.LOCKED, StoragePaths.clean(documentId.removePrefix(LOCKED_PREFIX)) ?: throw FileNotFoundException(documentId))
+        else -> Doc(Area.ACROSS, legacyPath(documentId) ?: throw FileNotFoundException("unknown document $documentId"))
     }
 
-    private fun gate(action: String, documentId: String) {
-        val context = context ?: throw SecurityException("no context")
-        Env.init(context)
-        val caller = BridgeCaller(callingPackage, Binder.getCallingUid() / 100_000)
-        val decision = BridgeRules.decide(caller, context.packageName, BridgeAllowlist.get(), BridgeAllowlist.systemPickers())
-        AccessLog.add(AccessEntry(System.currentTimeMillis(), via, caller.packageName, caller.userId, action, documentId, decision is BridgeDecision.Allowed, decision.reason))
+    private fun idOf(doc: Doc): String = when (doc.area) {
+        Area.ACROSS -> documentId(doc.path)
+        Area.LOCKED -> lockedDocumentId(doc.path)
+    }
+
+    private fun decideFor(pkg: String?, action: BridgeAction, doc: Doc): BridgeDecision {
+        val pickers = BridgeAllowlist.systemPickers()
+        if (doc.area == Area.LOCKED) return AccessRules.decideLocked(rules(), appsPlace, pkg, action, doc.path, Env.app.packageName, pickers)
+        val path = doc.path
+        if (pkg in pickers && !action.write && pickerFolders.isNotEmpty() && (path.isEmpty() || pickerFolders.any { StoragePaths.inside(path, it) })) {
+            val byRules = AccessRules.decide(rules(), appsPlace, pkg, action, path, Env.app.packageName, pickers)
+            if (byRules is BridgeDecision.Allowed) return byRules
+            return BridgeDecision.Allowed("the system picker, browsing the Liquid Vault test folder")
+        }
+        return AccessRules.decide(rules(), appsPlace, pkg, action, path, Env.app.packageName, pickers)
+    }
+
+    /** Checks the calling app, logs the call, and refuses with the reason. Returns the calling package. */
+    private fun gate(action: BridgeAction, doc: Doc): String? {
+        Env.init(context ?: throw SecurityException("no context"))
+        val pkg = callingPackage
+        val user = Binder.getCallingUid() / 100_000
+        val decision = decideFor(pkg, action, doc)
+        val where = (if (doc.area == Area.LOCKED) "Locked folder: " else "") + doc.path.ifEmpty { "(top)" }
+        AccessLog.add(AccessEntry(System.currentTimeMillis(), via, pkg, user, action.words, where, decision is BridgeDecision.Allowed, decision.reason))
         if (decision is BridgeDecision.Refused) throw SecurityException("Liquid Vault refused: ${decision.reason}")
+        return pkg
+    }
+
+    /** The other copy's (or the Locked folder's) answer, or the reason it could not answer, as the picker shows it. */
+    private fun <T> remote(what: String, block: () -> T): T = try {
+        block()
+    } catch (e: SecurityException) {
+        throw e
+    } catch (e: FileNotFoundException) {
+        throw e
+    } catch (e: Exception) {
+        throw FileNotFoundException("$what: ${e.message ?: e.javaClass.simpleName}")
+    }
+
+    private fun source(area: Area): dev.liquid.vault.files.FileSource =
+        if (area == Area.LOCKED) lockedBackend() else dev.liquid.vault.files.ChannelSource("store", if (appsPlace == Place.PERSONAL) dev.liquid.vault.core.common.FileSide.VAULT else dev.liquid.vault.core.common.FileSide.PERSONAL)
+
+    private fun entryOf(item: dev.liquid.vault.core.common.FileItem) = BridgeEntry(item.name, item.path, item.isDir, item.size, item.modified, item.mime)
+
+    private fun list(doc: Doc): List<BridgeEntry> = remote(doc.path.ifEmpty { "the top" }) { source(doc.area).list(doc.path).map(::entryOf) }
+
+    private fun stat(doc: Doc): BridgeEntry? {
+        if (doc.path.isEmpty()) return BridgeEntry(if (doc.area == Area.LOCKED) "Locked folder" else "Liquid Vault", "", true, 0L, 0L, Document.MIME_TYPE_DIR)
+        return remote(doc.path) { source(doc.area).stat(doc.path) }?.let(::entryOf)
+    }
+
+    /** The other side's top as [pkg] sees it: its real top, or the chosen folders. The Locked folder shows all of it. */
+    private fun topFor(pkg: String?, area: Area): List<BridgeEntry> {
+        if (area == Area.LOCKED) return list(Doc(Area.LOCKED, ""))
+        val pickers = BridgeAllowlist.systemPickers()
+        val chosen = AccessRules.topEntries(rules(), appsPlace, pkg, Env.app.packageName, pickers)
+            ?.let { if (pkg in pickers) (it + pickerFolders).distinct().sorted() else it }
+            ?: return list(Doc(Area.ACROSS, ""))
+        return chosen.mapNotNull { folder -> stat(Doc(Area.ACROSS, folder))?.copy(name = folder.replace("/", " › ")) }
     }
 
     override fun queryRoots(projection: Array<out String>?): Cursor {
         val c = MatrixCursor(projection ?: DEFAULT_ROOT_PROJECTION)
-        if (!runCatching { available() }.getOrDefault(false)) return c
-        c.newRow()
-            .add(Root.COLUMN_ROOT_ID, ROOT_ID)
-            .add(Root.COLUMN_DOCUMENT_ID, ROOT_DOC)
-            .add(Root.COLUMN_TITLE, rootTitle)
-            .add(Root.COLUMN_SUMMARY, rootSummary)
-            .add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_IS_CHILD or Root.FLAG_LOCAL_ONLY)
-            .add(Root.COLUMN_ICON, R.mipmap.ic_launcher)
-            .add(Root.COLUMN_MIME_TYPES, "*/*")
+        if (!runCatching { onRightSide() && Channel.ready() }.getOrDefault(false)) return c
+        val rules = rules()
+        val union = AccessRules.union(rules, appsPlace)
+        // No app of this side may reach anything across: no "Liquid Vault" place in its picker at all.
+        if (!(union.isEmpty && pickerFolders.isEmpty())) {
+            var flags = Root.FLAG_SUPPORTS_IS_CHILD or Root.FLAG_LOCAL_ONLY
+            if (union.allWrite || union.writeFolders.isNotEmpty()) flags = flags or Root.FLAG_SUPPORTS_CREATE
+            c.newRow()
+                .add(Root.COLUMN_ROOT_ID, ROOT_ID)
+                .add(Root.COLUMN_DOCUMENT_ID, ROOT_DOC)
+                .add(Root.COLUMN_TITLE, "Liquid Vault")
+                .add(Root.COLUMN_SUMMARY, rootSummary)
+                .add(Root.COLUMN_FLAGS, flags)
+                .add(Root.COLUMN_ICON, R.mipmap.ic_launcher)
+                .add(Root.COLUMN_MIME_TYPES, "*/*")
+        }
+        val (lockedRead, lockedWrite) = AccessRules.lockedUnion(rules, appsPlace)
+        if (lockedRead) {
+            var flags = Root.FLAG_SUPPORTS_IS_CHILD or Root.FLAG_LOCAL_ONLY
+            if (lockedWrite) flags = flags or Root.FLAG_SUPPORTS_CREATE
+            c.newRow()
+                .add(Root.COLUMN_ROOT_ID, LOCKED_ROOT_ID)
+                .add(Root.COLUMN_DOCUMENT_ID, LOCKED_DOC)
+                .add(Root.COLUMN_TITLE, "Liquid Vault")
+                .add(Root.COLUMN_SUMMARY, "Locked folder")
+                .add(Root.COLUMN_FLAGS, flags)
+                .add(Root.COLUMN_ICON, R.mipmap.ic_launcher)
+                .add(Root.COLUMN_MIME_TYPES, "*/*")
+        }
         return c
     }
 
     override fun queryDocument(documentId: String, projection: Array<out String>?): Cursor {
-        gate("details", documentId)
+        val doc = docOf(documentId)
+        val pkg = gate(BridgeAction.DETAILS, doc)
         val c = MatrixCursor(projection ?: DEFAULT_DOCUMENT_PROJECTION)
-        val entry = stat(relativeOf(documentId)) ?: throw java.io.FileNotFoundException(documentId)
-        addRow(c, entry)
+        addRow(c, doc.area, stat(doc) ?: throw FileNotFoundException(documentId), pkg)
         return c
     }
 
     override fun queryChildDocuments(parentDocumentId: String, projection: Array<out String>?, sortOrder: String?): Cursor {
-        gate("list", parentDocumentId)
+        val doc = docOf(parentDocumentId)
+        val pkg = gate(BridgeAction.LIST, doc)
         val c = MatrixCursor(projection ?: DEFAULT_DOCUMENT_PROJECTION)
-        children(relativeOf(parentDocumentId)).forEach { addRow(c, it) }
+        (if (doc.path.isEmpty()) topFor(pkg, doc.area) else list(doc)).forEach { addRow(c, doc.area, it, pkg) }
+        c.setNotificationUri(Env.app.contentResolver, DocumentsContract.buildChildDocumentsUri(authority, parentDocumentId))
         return c
     }
 
     override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
-        if (mode != "r") {
-            gate("write ($mode)", documentId)
-            throw SecurityException("Liquid Vault: the test folder is read-only in Phase 0")
-        }
-        gate("open", documentId)
-        return openRead(relativeOf(documentId))
+        val doc = docOf(documentId)
+        val write = mode.contains('w') || mode.contains('a')
+        gate(if (write) BridgeAction.WRITE else BridgeAction.READ, doc)
+        return remote(doc.path) {
+            if (doc.area == Area.LOCKED) openLocked(doc.path, mode) else Channel.openStore(doc.path, mode)
+        } ?: throw FileNotFoundException(documentId)
     }
 
-    override fun isChildDocument(parentDocumentId: String, documentId: String): Boolean =
-        documentId == parentDocumentId || documentId.startsWith("$parentDocumentId/")
+    /** The Locked folder's file, here or through the channel (the personal copy serves it to the Vault copy). */
+    protected abstract fun openLocked(path: String, mode: String): ParcelFileDescriptor?
 
-    override fun getDocumentType(documentId: String): String =
-        stat(relativeOf(documentId))?.mime ?: "application/octet-stream"
+    override fun createDocument(parentDocumentId: String, mimeType: String, displayName: String): String {
+        val parent = docOf(parentDocumentId)
+        require(StoragePaths.validName(displayName)) { "not a file name: $displayName" }
+        gate(BridgeAction.CREATE, parent.copy(path = StoragePaths.child(parent.path, displayName)))
+        val made = remote(displayName) {
+            val src = source(parent.area)
+            if (mimeType == Document.MIME_TYPE_DIR) src.mkdir(parent.path, displayName) else src.createFile(parent.path, displayName, mimeType)
+        }
+        notifyChildren(parentDocumentId)
+        return idOf(Doc(parent.area, made))
+    }
 
-    private fun addRow(c: MatrixCursor, e: BridgeEntry) {
-        val id = if (e.relative.isEmpty()) ROOT_DOC else "$ROOT_DOC/${e.relative}"
+    override fun deleteDocument(documentId: String) {
+        val doc = docOf(documentId)
+        gate(BridgeAction.DELETE, doc)
+        remote(doc.path) { source(doc.area).delete(doc.path) }
+        notifyChildren(idOf(doc.copy(path = StoragePaths.parent(doc.path))))
+    }
+
+    override fun renameDocument(documentId: String, displayName: String): String? {
+        val doc = docOf(documentId)
+        require(StoragePaths.validName(displayName)) { "not a file name: $displayName" }
+        gate(BridgeAction.RENAME, doc)
+        val renamed = remote(doc.path) { source(doc.area).rename(doc.path, displayName) }
+        notifyChildren(idOf(doc.copy(path = StoragePaths.parent(doc.path))))
+        return idOf(Doc(doc.area, renamed)).takeIf { it != documentId }
+    }
+
+    override fun isChildDocument(parentDocumentId: String, documentId: String): Boolean {
+        val parent = runCatching { docOf(parentDocumentId) }.getOrNull() ?: return false
+        val child = runCatching { docOf(documentId) }.getOrNull() ?: return false
+        return parent.area == child.area && StoragePaths.inside(child.path, parent.path)
+    }
+
+    override fun getDocumentType(documentId: String): String {
+        val doc = docOf(documentId)
+        return if (doc.path.isEmpty()) Document.MIME_TYPE_DIR else stat(doc)?.mime ?: "application/octet-stream"
+    }
+
+    private fun notifyChildren(parentDocumentId: String) {
+        runCatching { Env.app.contentResolver.notifyChange(DocumentsContract.buildChildDocumentsUri(authority, parentDocumentId), null) }
+    }
+
+    /** What [pkg] may do with [e], for the picker's buttons (the call itself is checked again when it comes). */
+    private fun flagsFor(pkg: String?, area: Area, e: BridgeEntry): Int {
+        fun ok(action: BridgeAction, path: String) = decideFor(pkg, action, Doc(area, path)) is BridgeDecision.Allowed
+        var f = 0
+        if (!e.isDir && ok(BridgeAction.WRITE, e.path)) f = f or Document.FLAG_SUPPORTS_WRITE
+        if (e.isDir && ok(BridgeAction.CREATE, StoragePaths.child(e.path, "new"))) f = f or Document.FLAG_DIR_SUPPORTS_CREATE
+        if (e.path.isNotEmpty() && ok(BridgeAction.DELETE, e.path)) f = f or Document.FLAG_SUPPORTS_DELETE
+        if (e.path.isNotEmpty() && ok(BridgeAction.RENAME, e.path)) f = f or Document.FLAG_SUPPORTS_RENAME
+        return f
+    }
+
+    private fun addRow(c: MatrixCursor, area: Area, e: BridgeEntry, pkg: String?) {
         c.newRow()
-            .add(Document.COLUMN_DOCUMENT_ID, id)
+            .add(Document.COLUMN_DOCUMENT_ID, idOf(Doc(area, e.path)))
             .add(Document.COLUMN_DISPLAY_NAME, e.name)
             .add(Document.COLUMN_MIME_TYPE, e.mime)
             .add(Document.COLUMN_SIZE, e.size)
             .add(Document.COLUMN_LAST_MODIFIED, e.modified)
-            .add(Document.COLUMN_FLAGS, 0)
+            .add(Document.COLUMN_FLAGS, flagsFor(pkg, area, e))
     }
 
     companion object {
-        const val ROOT_ID = "vault-test"
-        const val ROOT_DOC = "test"
+        const val ROOT_ID = "liquid-vault"
+        const val ROOT_DOC = "root"
+        const val PREFIX = "p:"
+        const val LOCKED_ROOT_ID = "liquid-vault-locked"
+        const val LOCKED_DOC = "locked"
+        const val LOCKED_PREFIX = "l:"
+
+        /** The document id of [path] (for grants and the checks). */
+        fun documentId(path: String): String = if (path.isEmpty()) ROOT_DOC else PREFIX + path
+
+        /** The document id of [path] in the Locked folder. */
+        fun lockedDocumentId(path: String): String = if (path.isEmpty()) LOCKED_DOC else LOCKED_PREFIX + path
+
         val DEFAULT_ROOT_PROJECTION = arrayOf(
             Root.COLUMN_ROOT_ID, Root.COLUMN_DOCUMENT_ID, Root.COLUMN_TITLE, Root.COLUMN_SUMMARY,
             Root.COLUMN_FLAGS, Root.COLUMN_ICON, Root.COLUMN_MIME_TYPES,
@@ -321,66 +494,57 @@ abstract class BridgeProvider(private val via: String) : DocumentsProvider() {
     }
 }
 
-/** Bridge A, in the Vault copy: the test folder straight from the Vault's storage, reached through the Work tab. */
-class VaultBridgeProvider : BridgeProvider("A") {
-    override val rootTitle = TestFolder.NAME
-    override val rootSummary = "Vault side · bridge A (Liquid Vault)"
-    override fun available(): Boolean = Env.isVaultSide && TestFolder.dir().isDirectory
+/**
+ * In the Vault copy: the personal side's files for Vault apps ("Liquid Vault · Personal files" in their picker),
+ * served by the personal copy. (In Phase 0 this provider was bridge A: the Vault's test folder in the Work tab.)
+ */
+class VaultBridgeProvider : CrossBridgeProvider("V", Place.VAULT) {
+    override val rootSummary = "Personal files"
+    override fun onRightSide(): Boolean = Env.isVaultSide
 
-    private fun entryOf(file: File, base: File) = BridgeEntry(
-        name = if (file == base) TestFolder.NAME else file.name,
-        relative = if (file == base) "" else file.relativeTo(base).path,
-        isDir = file.isDirectory,
-        size = if (file.isFile) file.length() else 0L,
-        modified = file.lastModified(),
-        mime = TestFolder.mimeOf(file),
-    )
-
-    override fun children(relative: String): List<BridgeEntry> {
-        val base = TestFolder.dir().canonicalFile
-        val dir = TestFolder.resolve(relative)?.takeIf { it.isDirectory } ?: throw java.io.FileNotFoundException(relative)
-        return dir.listFiles()?.sortedBy { it.name.lowercase() }?.map { entryOf(it.canonicalFile, base) } ?: emptyList()
-    }
-
-    override fun stat(relative: String): BridgeEntry? {
-        val base = TestFolder.dir().canonicalFile
-        return TestFolder.resolve(relative)?.let { entryOf(it.canonicalFile, base) }
-    }
-
-    override fun openRead(relative: String): ParcelFileDescriptor {
-        val f = TestFolder.resolve(relative)?.takeIf { it.isFile } ?: throw java.io.FileNotFoundException(relative)
-        return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)
-    }
+    // The Locked folder is on the personal side: the personal copy serves it, only while a rule allows (D65).
+    override fun lockedBackend() = dev.liquid.vault.files.ChannelSource("locked", dev.liquid.vault.core.common.FileSide.LOCKED)
+    override fun openLocked(path: String, mode: String): ParcelFileDescriptor? = Channel.openArea("locked", path, mode)
 }
 
 /**
- * Bridge B, in the personal copy: a "Liquid Vault" place in the personal picker. It shows the Vault's test folder by
- * asking the Vault copy through the channel; the Work tab stays closed.
+ * In the personal copy: the Vault's files for personal apps ("Liquid Vault · Vault files" in their picker), served by
+ * the Vault copy. The Work tab stays closed.
  */
-class PersonalBridgeProvider : BridgeProvider("B") {
-    override val rootTitle = "Liquid Vault"
-    override val rootSummary = "Vault test folder · bridge B"
-    override fun available(): Boolean = !Env.isVaultSide && Channel.ready()
+class PersonalBridgeProvider : CrossBridgeProvider("B", Place.PERSONAL) {
+    override val rootSummary = "Vault files"
+    override fun onRightSide(): Boolean = !Env.isVaultSide
 
-    override fun children(relative: String): List<BridgeEntry> {
-        val b = Channel.call("bridgeList", relative) ?: return emptyList()
-        val names = b.getStringArray("names") ?: return emptyList()
-        val dirs = b.getBooleanArray("dirs") ?: BooleanArray(names.size)
-        val sizes = b.getLongArray("sizes") ?: LongArray(names.size)
-        val modified = b.getLongArray("modified") ?: LongArray(names.size)
-        val mimes = b.getStringArray("mimes") ?: Array(names.size) { "application/octet-stream" }
-        return names.indices.map { i ->
-            val rel = if (relative.isEmpty()) names[i] else "$relative/${names[i]}"
-            BridgeEntry(names[i], rel, dirs[i], sizes[i], modified[i], mimes[i])
+    override fun lockedBackend() = dev.liquid.vault.files.LocalSource(dev.liquid.vault.core.common.FileSide.LOCKED, LockedStore)
+    override fun openLocked(path: String, mode: String): ParcelFileDescriptor? = LockedStore.open(path, mode)
+    override val pickerFolders: Set<String> = setOf(TestFolder.PATH)
+
+    // Phase 0's ids ("test", "test/<path>") pointed into the Vault's test folder.
+    override fun legacyPath(documentId: String): String? = when {
+        documentId == "test" -> TestFolder.PATH
+        documentId.startsWith("test/") -> StoragePaths.clean(TestFolder.PATH + "/" + documentId.removePrefix("test/"))
+        else -> null
+    }
+}
+
+/** Lends a folder of this copy's bridge to an app, as the system picker would (for the emulator test, D60). */
+object BridgeGrants {
+    /** [area] "locked" lends a folder of the Locked folder (D65); anything else, of the other side's files. */
+    fun grant(context: Context, pkg: String, folder: String, file: String?, area: String? = null): Bundle {
+        val side = if (Env.isVaultSide) "vault" else "personal"
+        val authority = "${context.packageName}.bridge.$side"
+        val clean = StoragePaths.clean(folder) ?: error("not a folder: $folder")
+        val locked = area == "locked"
+        val idOf: (String) -> String = if (locked) CrossBridgeProvider::lockedDocumentId else CrossBridgeProvider::documentId
+        val docId = idOf(clean)
+        val tree = DocumentsContract.buildTreeDocumentUri(authority, docId)
+        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+        context.grantUriPermission(pkg, tree, flags)
+        DebugLog.event("Bridge", "lent ${clean.ifEmpty { "the top" }} of the $side bridge to $pkg")
+        return Bundle().apply {
+            putString("tree", tree.toString())
+            putString("children", DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId).toString())
+            file?.let { putString("file", DocumentsContract.buildDocumentUriUsingTree(tree, idOf(StoragePaths.child(clean, it))).toString()) }
         }
     }
-
-    override fun stat(relative: String): BridgeEntry? {
-        if (relative.isEmpty()) return BridgeEntry(TestFolder.NAME, "", true, 0L, 0L, Document.MIME_TYPE_DIR)
-        val parent = relative.substringBeforeLast('/', "")
-        return children(parent).firstOrNull { it.relative == relative }
-    }
-
-    override fun openRead(relative: String): ParcelFileDescriptor =
-        Channel.open(relative) ?: throw java.io.FileNotFoundException(relative)
 }

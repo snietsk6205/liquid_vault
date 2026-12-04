@@ -19,6 +19,14 @@ APK=$(ls out/*.apk | head -1)
 VU=""
 
 # run_check <user> <id> <expected status regex> <seconds> [am extras…]
+# quoted <args...> : the arguments as one string for the phone's shell, each in single quotes. adb shell joins its
+# arguments with spaces, so a value with a space ("Documents/Liquid Vault test") would otherwise arrive cut (run 21).
+quoted() {
+  local a out=""
+  for a in "$@"; do out="$out '$(printf '%s' "$a" | sed "s/'/'\\\\''/g")'"; done
+  printf '%s' "$out"
+}
+
 run_check() {
   local user=$1 id=$2 want=$3 secs=$4
   shift 4
@@ -28,7 +36,7 @@ run_check() {
     # A screen started at the same moment as another app screen can stay unstarted behind it (run 8: the Vault copy's
     # first channel connection came to the front): the second try clears the app's task first.
     clear=""; [ "$try" = 2 ] && clear="--activity-clear-task"
-    adb shell am start --user "$user" $clear -n "$PKG/.automation.AutomationActivity" --es run "$id" "$@" > /dev/null 2>&1
+    adb shell "am start --user $user $clear -n $PKG/.automation.AutomationActivity --es run $id$(quoted "$@")" > /dev/null 2>&1
     check_started "$user" "$id" "$from" 10 && break
     [ "$try" = 1 ] && note "check $id (user $user): its screen did not start within 10 s; starting it again"
   done
@@ -59,7 +67,7 @@ run_act() {
   shift 4
   local from line="" status start
   from=$(wc -l < "$LOG")
-  adb shell am start --user "$user" -n "$PKG/.automation.AutomationActivity" --es act "$act" "$@" > /dev/null 2>&1
+  adb shell "am start --user $user -n $PKG/.automation.AutomationActivity --es act $act$(quoted "$@")" > /dev/null 2>&1
   start=$SECONDS
   while [ $((SECONDS - start)) -lt "$secs" ]; do
     line=$(tail -n +$((from + 1)) "$LOG" | grep -m1 "AUTOMATION-ACT u$user $act ") && break
@@ -99,6 +107,72 @@ vault_icon_count() {
 }
 
 vault_icon_shown() { [ "$(vault_icon_count)" -ge 1 ]; }
+
+# The test app (built by ci/make_test_apk.sh, standing for any app you downloaded) is installed in the Vault.
+test_app_in_vault() { [ "$(pkg_flag "$VU" dev.liquid.vault.testapp installed)" = "true" ]; }
+
+# probe <user> <op> <uri> [text] : the test app, as any app would, lists, reads or writes a URI it was lent (D60);
+# LAST_PROBE gets its answer ("PROBE u0 read OK ..." or "PROBE u0 read FAIL SecurityException: ...").
+probe() {
+  local user=$1 op=$2 uri=$3 text=${4:-} before now i
+  before=$(grep -c "PROBE u$user $op " "$LOG" 2>/dev/null || true)
+  if [ -n "$text" ]; then
+    adb shell "am start --user $user -W -n dev.liquid.vault.testapp/.Probe --es op $op --es uri '$uri' --es text '$text'" >/dev/null 2>&1
+  else
+    adb shell "am start --user $user -W -n dev.liquid.vault.testapp/.Probe --es op $op --es uri '$uri'" >/dev/null 2>&1
+  fi
+  for i in $(seq 1 40); do
+    now=$(grep -c "PROBE u$user $op " "$LOG" 2>/dev/null || true)
+    if [ "${now:-0}" -gt "${before:-0}" ]; then
+      LAST_PROBE=$(grep "PROBE u$user $op " "$LOG" | tail -1 | sed -E 's/.*(PROBE .*)/\1/')
+      return 0
+    fi
+    sleep 0.5
+  done
+  LAST_PROBE="(no answer from the test app)"
+}
+
+# expect_probe <what> <OK|FAIL> [text] : checks the test app's last answer.
+expect_probe() {
+  if printf '%s' "$LAST_PROBE" | grep -qE "^PROBE u[0-9]+ [a-z]+ $2" && { [ -z "${3:-}" ] || printf '%s' "$LAST_PROBE" | grep -qF "$3"; }; then
+    pass "$1"
+  else
+    fail "$1 (the app got: $LAST_PROBE; expected $2${3:+ with \"$3\"})"
+  fi
+}
+
+# all_files_mode <user> <pkg> : the app's All files app-op as appops prints it; "default" when it has none set.
+all_files_mode() {
+  local m
+  m=$(adb shell appops get --user "$1" "$2" MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r' | grep -m1 "^MANAGE_EXTERNAL_STORAGE:" | sed -E 's/^MANAGE_EXTERNAL_STORAGE: ([a-z]+).*/\1/')
+  echo "${m:-default}"
+}
+
+expect_all_files() {
+  local m
+  m=$(all_files_mode "$1" "$2")
+  if [ "$m" = "$3" ]; then pass "$4 (All files: $m)"; else fail "$4 (All files: $m, expected $3)"; fi
+}
+
+# perm_granted <user> <pkg> <permission> : "true"/"false" from dumpsys package's runtime permissions for that user.
+perm_granted() {
+  adb shell dumpsys package "$2" 2>/dev/null | tr -d '\r' | awk -v u="User $1:" -v p="$3: granted=" '
+    /^ +User [0-9]+:/ { inside = index($0, u) > 0; next }
+    inside && index($0, p) { sub(/.*granted=/, ""); sub(/,.*/, ""); print; exit }'
+}
+
+expect_perm() {
+  local g
+  g=$(perm_granted "$1" "$2" "$3")
+  if [ "$g" = "$4" ]; then pass "$5 (${3##*.}: granted=$g)"; else fail "$5 (${3##*.}: granted=${g:-?}, expected $4)"; fi
+}
+
+# expect_last <text> <what> / expect_not <text> <what> : the last act's answer has (or has not) the text.
+expect_last() { if printf '%s' "$LAST_ACT" | grep -qF "$1"; then pass "$2"; else fail "$2 (got: $LAST_ACT)"; fi; }
+expect_not() { if printf '%s' "$LAST_ACT" | grep -qF "$1"; then fail "$2 (got: $LAST_ACT)"; else pass "$2"; fi; }
+
+# uri_of <key> : a URI from the last bridge-grant act ("children=<uri> file=<uri>").
+uri_of() { printf '%s' "$LAST_ACT" | grep -oE "$1=[^ ]+" | head -1 | cut -d= -f2-; }
 
 # check_started <user> <id> <from line> <seconds> : AutomationActivity logs "AUTOMATION-START u<user> <id>" when it runs.
 check_started() {
@@ -159,15 +233,8 @@ shell_reaches_vault() {
   grep -q "^package:$PKG\$" "$OUT/shell-reach.txt"
 }
 
-# A slow emulator can show "<app> isn't responding": tap Wait (the skill's advice: detect it, dismiss it, note it).
-dismiss_anr() {
-  if on_screen "$1" "isn't responding"; then
-    note "a \"not responding\" dialog was on screen ($(python3 ci/describe_ui.py "$OUT/$1.xml" 1 | head -1 | sed -E 's/ +/ /g' | cut -c1-90)); tapped Wait"
-    tap_text "$1" "Wait" exact || true
-    sleep 1
-    dump "$1"
-  fi
-}
+# A slow emulator can show "<app> isn't responding": tap Wait, note it, keep the trace (anr_check in smoke-lib.sh).
+dismiss_anr() { anr_check "$1" || true; }
 
 start_app() {
   adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null 2>&1
@@ -318,7 +385,7 @@ if [ "$PART" = "vault" ]; then
   run_act 0 vault-lock OK 30
   run_act 0 vault-vpn OK 30
   run_act 0 vault-state OK 30
-  if printf '%s' "$LAST_ACT" | grep -q "setupVersion=2"; then pass "the Vault's setup is version 2 (Vault actions)"; else fail "the Vault's setup is version 2 (Vault actions)"; fi
+  if printf '%s' "$LAST_ACT" | grep -q "setupVersion=3"; then pass "the Vault's setup is version 3 (Work tab closed, All files for the bridge)"; else fail "the Vault's setup is version 3"; fi
   if [ "$(vault_icon_count)" = "0" ]; then pass "the Vault copy has no icon in the Work tab by default"; else fail "the Vault copy has no icon in the Work tab by default"; fi
   run_act 0 vault-icon OK 30 --es on true
   if wait_until 10 vault_icon_shown; then
@@ -333,12 +400,302 @@ if [ "$PART" = "vault" ]; then
   run_act 0 personal OK 30 --es do UNFREEZE --es pkg com.android.camera2
   if printf '%s' "$LAST_ACT" | grep -q "waiting: 0"; then pass "unfreeze cancels the waiting freeze"; else fail "unfreeze cancels the waiting freeze"; fi
 
+  # Copying an app you downloaded (not built into the phone) without the shell (0.2.0 step 12, D55): the Vault copy
+  # cannot see an app that is only on the personal side, so the personal copy names its APK files; Android asks first.
+  TEST_APK="$OUT/testapp.apk"
+  TPKG=dev.liquid.vault.testapp
+  if bash ci/make_test_apk.sh "$TEST_APK"; then
+    adb install --user 0 -r "$TEST_APK" | tr -d '\r' | tail -1
+    expect_flag "$VU" "$TPKG" installed false "the downloaded test app is only on the personal side"
+    run_act 0 copy OK 60 --es pkg "$TPKG"
+    wait_screen copy-ask "Install" 40 exact
+    if tap_text copy-ask "Install" exact; then pass "Android asks in the Vault to install it"; else fail "Android asks in the Vault to install it"; look copy-ask; fi
+    if wait_until 60 test_app_in_vault; then pass "the downloaded app is in the Vault (installed=true)"; else fail "the downloaded app is in the Vault"; look copy-after; fi
+    wait_log "Vault action: done" 20 || true
+    adb uninstall "$TPKG" | tr -d '\r' | tail -1
+  else
+    fail "a test app for the copy without the shell (ci/make_test_apk.sh)"
+  fi
+
   section "5. The bridges (self-tests, no picker)"
   run_check "$VU" B0 PASS 30
-  run_check "$VU" B1 PASS 30 --es selftest true
   run_check 0 B2 PASS 40 --es selftest true
-  run_check "$VU" B1 PASS 30
-  run_check "$VU" B1 PASS 30 --es undo true
+
+  section "5b. Phase 2: access rules (the bridge both ways, a Vault app's own files)"
+  TPKG=dev.liquid.vault.testapp
+  adb install -r "$OUT/testapp.apk" | tr -d '\r' | tail -1
+  if ! adb shell pm list packages --user "$VU" "$TPKG" | grep -q "$TPKG"; then adb shell pm install-existing --user "$VU" "$TPKG" | tr -d '\r' | tail -1; fi
+  # The personal copy serves your personal files to Vault apps: it needs All files on the personal side (on the phone
+  # you allow it in Android's settings; here adb does). The Vault copy gave it to itself in the Vault (setup 3).
+  adb shell appops set --user 0 "$PKG" MANAGE_EXTERNAL_STORAGE allow
+  adb shell "mkdir -p '/sdcard/Documents/LV shared' && echo 'Hello from the personal side.' > '/sdcard/Documents/LV shared/hello.txt'"
+
+  # A personal app reaching the Vault's files (bridge B in the personal copy).
+  run_act 0 bridge-grant OK 30 --es side personal --es pkg "$TPKG" --es folder "Documents/Liquid Vault test" --es file hello.txt
+  B_LIST=$(uri_of children)
+  B_FILE=$(uri_of file)
+  probe 0 list "$B_LIST"
+  expect_probe "a personal app with no rule is refused the Vault's files" FAIL "Liquid Vault refused"
+  run_act 0 rule OK 30 --es pkg "$TPKG" --es place personal --es reach FOLDERS --es folders "Documents/Liquid Vault test"
+  probe 0 list "$B_LIST"
+  expect_probe "with a folder rule it lists that Vault folder" OK "hello.txt"
+  probe 0 read "$B_FILE"
+  expect_probe "and reads a Vault file" OK "Hello from the Vault"
+  probe 0 write "$B_FILE" "changed by an app"
+  expect_probe "but may not change it (read-only)" FAIL "may only read"
+  run_act 0 rule OK 30 --es pkg "$TPKG" --es place personal --es reach FOLDERS --es folders "Documents/Liquid Vault test" --es write true
+  probe 0 write "$B_FILE" "Written through the bridge."
+  expect_probe "read-write: it changes the Vault file" OK "wrote"
+  probe 0 read "$B_FILE"
+  expect_probe "and the Vault file says so" OK "Written through the bridge."
+  run_act 0 rule OK 30 --es pkg "$TPKG" --es place personal --es reach FOLDERS --es folders "Pictures"
+  probe 0 read "$B_FILE"
+  expect_probe "outside its chosen folders it is refused" FAIL "only its chosen folders"
+  run_act 0 rule OK 30 --es pkg "$TPKG" --es place personal --es reach NONE
+
+  # A Vault app reaching your personal files (the Vault copy's bridge, served by the personal copy).
+  run_act 0 bridge-grant OK 30 --es side vault --es pkg "$TPKG" --es folder "Documents/LV shared" --es file hello.txt
+  V_LIST=$(uri_of children)
+  V_FILE=$(uri_of file)
+  probe "$VU" list "$V_LIST"
+  expect_probe "a Vault app with no rule is refused your personal files" FAIL "Liquid Vault refused"
+  run_act 0 rule OK 30 --es pkg "$TPKG" --es place vault --es reach ALL
+  probe "$VU" list "$V_LIST"
+  expect_probe "with an all-files rule it lists the personal folder" OK "hello.txt"
+  probe "$VU" read "$V_FILE"
+  expect_probe "and reads your file" OK "Hello from the personal side"
+  probe "$VU" write "$V_FILE" "changed by a Vault app"
+  expect_probe "but may not change it (read-only)" FAIL "may only read"
+  run_act 0 rule OK 30 --es pkg "$TPKG" --es place vault --es reach NONE
+
+  run_act 0 access-log OK 30 --es pkg "$TPKG"
+  if printf '%s' "$LAST_ACT" | grep -qE "$TPKG: [1-9][0-9]* allowed, [1-9][0-9]* refused"; then
+    pass "both copies logged the app's allowed and refused calls"
+  else
+    fail "both copies logged the app's allowed and refused calls"
+  fi
+
+  # A Vault app's own files, set by the owner (D57): photos by permission policy, All files by the owner's app-op. The
+  # test app asks for both (Android gives All files only to an app that asks for it: run 21).
+  run_act 0 rule OK 30 --es pkg "$TPKG" --es place vault --es own ALL
+  expect_all_files "$VU" "$TPKG" allow "own files of a Vault app: All files"
+  expect_perm "$VU" "$TPKG" android.permission.READ_MEDIA_IMAGES true "and its photos (policy)"
+  run_act 0 rule OK 30 --es pkg "$TPKG" --es place vault --es own NONE
+  expect_all_files "$VU" "$TPKG" deny "own files of a Vault app: No files"
+  expect_perm "$VU" "$TPKG" android.permission.READ_MEDIA_IMAGES false "and no photos (policy)"
+  run_act 0 rule OK 30 --es pkg "$TPKG" --es place vault --es own ANDROID
+  expect_all_files "$VU" "$TPKG" default "own files of a Vault app: back to Android"
+  # An app that does not ask for All files: nothing to set, and the rule still says done.
+  OAPP=${FAPP:-$CLONE}
+  if [ -n "$OAPP" ]; then
+    run_act 0 rule OK 30 --es pkg "$OAPP" --es place vault --es own ALL
+    if printf '%s' "$LAST_ACT" | grep -q "does not ask for All files"; then pass "an app that does not ask for All files is told so"; else fail "an app that does not ask for All files is told so"; fi
+    run_act 0 rule OK 30 --es pkg "$OAPP" --es place vault --es own ANDROID
+  fi
+  adb uninstall "$TPKG" | tr -d '\r' | tail -1
+
+  # The new screens open and draw (a crash there would also show in "no crash in logcat").
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN rules >/dev/null 2>&1
+  wait_screen rules-screen "Search by name" 20
+  if on_screen rules-screen "Personal apps" && on_screen rules-screen "Search by name"; then pass "the Access rules screen opens"; else fail "the Access rules screen opens"; look rules-screen; fi
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN access-log >/dev/null 2>&1
+  wait_screen log-screen "Refused" 20
+  if on_screen log-screen "Access log" && on_screen log-screen "Refused"; then pass "the Access log screen opens"; else fail "the Access log screen opens"; look log-screen; fi
+  adb shell input keyevent KEYCODE_HOME
+
+  section "5c. Phase 3: files across your side, the Vault and the Locked folder"
+  adb shell "mkdir -p '/sdcard/Documents/LV files/inner' && echo 'one' > '/sdcard/Documents/LV files/a.txt' && echo 'two' > '/sdcard/Documents/LV files/inner/b.txt'"
+  run_act 0 files-list OK 30 --es side PERSONAL --es path "Documents/LV files"
+  expect_last "a.txt" "the file manager lists your personal folder"
+  run_act 0 files-mkdir OK 30 --es side VAULT --es path Documents --es name "From personal"
+  run_act 0 files-copy OK 60 --es side PERSONAL --es path "Documents/LV files" --es to VAULT --es dir "Documents/From personal"
+  run_act 0 files-list OK 30 --es side VAULT --es path "Documents/From personal/LV files/inner"
+  expect_last "b.txt" "a folder is copied into the Vault with what is inside"
+  run_act 0 files-copy OK 60 --es side PERSONAL --es path "Documents/LV files/a.txt" --es to VAULT --es dir "Documents/From personal/LV files"
+  run_act 0 files-list OK 30 --es side VAULT --es path "Documents/From personal/LV files"
+  expect_last "a (1).txt" "copying again overwrites nothing (a (1).txt)"
+  run_act 0 files-move OK 60 --es side VAULT --es path "Documents/From personal/LV files/a (1).txt" --es to LOCKED --es dir ""
+  run_act 0 files-list OK 30 --es side LOCKED --es path ""
+  expect_last "a (1).txt" "a Vault file moves into the Locked folder"
+  run_act 0 files-list OK 30 --es side VAULT --es path "Documents/From personal/LV files"
+  expect_not "a (1).txt" "and is gone from the Vault"
+  run_act 0 files-rename OK 30 --es side LOCKED --es path "a (1).txt" --es name secret.txt
+  # An app reaches the Locked folder only with its own rule (D65); a file you share reaches only the app you chose (D70).
+  adb install -r "$OUT/testapp.apk" | tr -d '\r' | tail -1
+  run_act 0 bridge-grant OK 30 --es side personal --es area locked --es pkg "$TPKG" --es folder "" --es file secret.txt
+  L_LIST=$(uri_of children)
+  L_FILE=$(uri_of file)
+  probe 0 list "$L_LIST"
+  expect_probe "an app with no rule for the Locked folder is refused" FAIL "no access to the Locked folder"
+  run_act 0 rule OK 30 --es pkg "$TPKG" --es place personal --es locked READ
+  probe 0 read "$L_FILE"
+  expect_probe "with a read rule it reads the Locked file" OK "one"
+  probe 0 write "$L_FILE" "changed"
+  expect_probe "but may not change it" FAIL "may only read the Locked folder"
+  run_act 0 rule OK 30 --es pkg "$TPKG" --es place personal --es locked NONE
+  run_act 0 files-share OK 30 --es side LOCKED --es path secret.txt --es pkg "$TPKG"
+  S_URI=$(uri_of uri)
+  probe 0 read "$S_URI"
+  expect_probe "a file you share is readable by the app you chose" OK "one"
+  run_act 0 files-delete OK 30 --es side LOCKED --es path secret.txt
+  run_act 0 files-list OK 30 --es side LOCKED --es path ""
+  expect_not "secret.txt" "a deleted file is gone"
+  adb uninstall "$TPKG" | tr -d '\r' | tail -1
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN files >/dev/null 2>&1
+  wait_screen files-screen "DCIM" 20 exact
+  if on_screen files-screen "Locked" && on_screen files-screen "Raw" && on_screen files-screen "DCIM" exact; then pass "the Files screen opens and lists your personal folders"; else fail "the Files screen opens and lists your personal folders"; look files-screen; fi
+  peek files-screen
+  # 0.6.0: hold a folder and its menu opens right there, the row lifted over the rest; Select turns the bottom pill
+  # into what you can do with the selection; the Locked place asks to unlock.
+  if hold_text files-screen "DCIM" exact; then
+    wait_screen files-hold "Copy to…" 10
+    if on_screen files-hold "Copy to…" && on_screen files-hold "Select" exact && on_screen files-hold "Delete" exact; then pass "holding a folder opens its menu where you pressed"; else fail "holding a folder opens its menu where you pressed"; look files-hold; fi
+    peek files-hold
+    if tap_text files-hold "Select" exact; then
+      wait_screen files-select "1 selected" 10
+      if on_screen files-select "1 selected" && on_screen files-select "Copy" exact && on_screen files-select "Move" exact && on_screen files-select "Delete" exact; then pass "Select turns the bottom pill into the selection's actions"; else fail "Select turns the bottom pill into the selection's actions"; look files-select; fi
+      peek files-select
+      adb shell input keyevent KEYCODE_BACK
+    else
+      fail "the folder's menu has Select"
+    fi
+  else
+    fail "the DCIM folder is on screen to hold"
+  fi
+  wait_screen files-places "Locked" 10 exact
+  if tap_text files-places "Locked" exact; then
+    wait_screen files-locked "Unlock" 10 exact
+    if on_screen files-locked "The Locked folder is locked" && on_screen files-locked "Unlock" exact; then pass "the Locked place in the bottom pill asks to unlock first"; else fail "the Locked place in the bottom pill asks to unlock first"; look files-locked; fi
+    peek files-locked
+  else
+    fail "the Locked place is in the bottom pill"
+  fi
+  adb shell input keyevent KEYCODE_HOME
+
+  section "5d. Phase 4: settings, the look, the thumb-first Home"
+  run_act 0 settings-get OK 20 --es key look.background
+  expect_last "look.background=wallpaper (default)" "the background starts as your wallpaper's colours"
+  run_act 0 settings-set OK 20 --es key look.glass --es value frosted
+  run_act 0 settings-set FAIL 20 --es key look.glass --es value shiny
+  expect_last "cannot be shiny" "a value an option cannot take is refused"
+  run_act 0 settings-set OK 20 --es key motion.speed --es value 150
+  run_act 0 settings-set FAIL 20 --es key motion.speed --es value 999
+  run_act 0 settings-export OK 20
+  expect_last '"look.glass": "frosted"' "the export has what you changed"
+  expect_not "look.background" "and only that (defaults are not stored)"
+  adb shell am force-stop --user 0 "$PKG"
+  run_act 0 settings-get OK 30 --es key look.glass
+  expect_last "look.glass=frosted (changed)" "a setting survives the app being stopped"
+  run_act 0 settings-backup OK 20
+  expect_last "backup: 2 settings" "a backup holds the settings and the rules, and reads back"
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN settings >/dev/null 2>&1
+  wait_screen settings-screen "Recently changed" 20
+  if on_screen settings-screen "Recently changed" && on_screen settings-screen "Search settings" && on_screen settings-screen "1 changed"; then pass "Settings opens: its pages, what you changed lately, the search"; else fail "Settings opens: its pages, what you changed lately, the search"; look settings-screen; fi
+  peek settings-screen
+  if tap_text settings-screen "Search settings"; then
+    sleep 1
+    adb shell input text wallpapr
+    wait_screen settings-search "Look › Background" 15
+    if on_screen settings-search "Look › Background"; then pass "the settings search finds Background, typo and all"; else fail "the settings search finds Background, typo and all"; look settings-search; fi
+    peek settings-search
+    adb shell input keyevent KEYCODE_BACK
+  else
+    fail "the settings search field is on screen"
+  fi
+  for mode in wallpaper plain picture; do
+    run_act 0 settings-set OK 20 --es key look.background --es value "$mode"
+    adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN settings-look >/dev/null 2>&1
+    wait_screen "look-$mode" "Preview of the look" 20
+    if on_screen "look-$mode" "Preview of the look" && on_screen "look-$mode" "Wallpaper colours"; then pass "the Look page and its preview draw on the $mode background"; else fail "the Look page and its preview draw on the $mode background"; look "look-$mode"; fi
+    peek "look-$mode"
+  done
+  if on_screen look-picture "No picture yet"; then pass "a picture background without a picture asks for one"; else fail "a picture background without a picture asks for one"; fi
+  run_act 0 settings-set OK 20 --es key look.background --es value wallpaper
+  # Med's phone is 360 dp wide (1080 px at density 3.0), narrower than this emulator: the long choice labels
+  # ("Wallpaper colours", "5 minutes after") must still fit their segments. The pictures show it.
+  adb shell wm density 480 >/dev/null 2>&1
+  sleep 1
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN settings-look >/dev/null 2>&1
+  wait_screen look-narrow "Preview of the look" 20
+  if on_screen look-narrow "Wallpaper colours"; then pass "the Look page opens on a screen as narrow as Med's phone"; else fail "the Look page opens on a screen as narrow as Med's phone"; look look-narrow; fi
+  peek look-narrow
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN settings-files >/dev/null 2>&1
+  wait_screen files-narrow "Show hidden files" 20
+  peek files-narrow
+  # The pills on a narrow screen: Home's five buttons with their names, Files' places (pictures to look at).
+  run_act 0 settings-set OK 20 --es key pills.homeButtons --es value "files,apps,pause,lock,rules"
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN home >/dev/null 2>&1
+  wait_screen home-narrow "Apps" 20 exact
+  # The lock button is "Lock now" only when the Vault has a lock of its own (the emulator's has not: "Lock").
+  if on_screen home-narrow "Rules" exact && { on_screen home-narrow "Lock" exact || on_screen home-narrow "Lock now" exact; }; then pass "five buttons with their names fit Home's pill on a narrow screen"; else fail "five buttons with their names fit Home's pill on a narrow screen"; look home-narrow; fi
+  peek home-narrow
+  run_act 0 settings-set OK 20 --es key pills.homeButtons --es value "files,apps,pause,lock"
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN files >/dev/null 2>&1
+  wait_screen files-screen-narrow "DCIM" 20 exact
+  peek files-screen-narrow
+  adb shell wm density reset >/dev/null 2>&1
+  sleep 1
+  for page in motion:Lively files:Show\ hidden\ files vault:Show\ Liquid\ Vault\ in\ the\ Work\ tab backup:Save\ a\ backup pills:Home\'s\ buttons; do
+    id=${page%%:*}; want=${page#*:}
+    adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN "settings-$id" >/dev/null 2>&1
+    wait_screen "settings-$id" "$want" 20
+    if on_screen "settings-$id" "$want"; then pass "Settings › $id opens"; else fail "Settings › $id opens"; look "settings-$id"; fi
+    case $id in backup|pills) peek "settings-$id" ;; esac
+  done
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN settings-motion >/dev/null 2>&1
+  wait_screen motion-page "Try it" 20 exact
+  tap_text motion-page "Try it" exact || true
+  sleep 2
+  idle_frames "the Motion page, once its drop has landed"
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN home >/dev/null 2>&1
+  wait_screen home-screen "Apps" 20 exact
+  if on_screen home-screen "Files" exact && on_screen home-screen "Apps" exact && { on_screen home-screen "Pause" exact || on_screen home-screen "Resume" exact; }; then pass "Home has its buttons in the floating pill under the thumb"; else fail "Home has its buttons in the floating pill under the thumb"; look home-screen; fi
+  state="Vault running"
+  on_screen home-screen "Vault paused" exact && state="Vault paused"
+  if on_screen home-screen "$state" exact; then pass "Home's top pill says what the Vault is doing ($state)"; else fail "Home's top pill says what the Vault is doing"; look home-screen; fi
+  peek home-screen
+  idle_frames "Home with its pills"
+  # Hold the top pill: what it shows, with a switch each.
+  if hold_text home-screen "$state" exact; then
+    wait_screen home-options "The top pill shows" 10
+    if on_screen home-options "Running or paused" && on_screen home-options "Shell connected"; then pass "holding the top pill shows what it can show"; else fail "holding the top pill shows what it can show"; look home-options; fi
+    peek home-options
+    adb shell input keyevent KEYCODE_BACK
+    sleep 1
+  fi
+  # Hold the bottom pill: the buttons wiggle, − takes one off, the tray adds one.
+  dump home-before-edit
+  if hold_text home-before-edit "Files" exact; then
+    wait_screen home-edit "Done" 10 exact
+    if on_screen home-edit "Done" exact && on_screen home-edit "Take Files off" && on_screen home-edit "Add VPN"; then pass "holding Home's bottom pill starts rearranging it"; else fail "holding Home's bottom pill starts rearranging it"; look home-edit; fi
+    peek home-edit
+    if tap_text home-edit "Add VPN"; then
+      sleep 1
+      run_act 0 settings-get OK 20 --es key pills.homeButtons
+      expect_last "pills.homeButtons=files,apps,pause,lock,vpn (changed)" "a button added from the tray goes last in Home's pill"
+    fi
+    wait_screen home-edit-done "Done" 10 exact
+    tap_text home-edit-done "Done" exact || adb shell input keyevent KEYCODE_BACK
+    wait_gone home-edit-gone "Take Files off" 10
+    if ! on_screen home-edit-gone "Take Files off"; then pass "Done ends the rearranging"; else fail "Done ends the rearranging"; fi
+    peek home-edit-gone
+  else
+    fail "Home's Files button is on screen to hold"
+  fi
+  # Apps under the pills: the search at the top, the two sides at the bottom.
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN apps-vault >/dev/null 2>&1
+  wait_screen apps-screen "Search by name" 20
+  if on_screen apps-screen "Vault apps" && on_screen apps-screen "Personal apps" && on_screen apps-screen "Search by name"; then pass "the Apps screen opens with its search pill and its two sides"; else fail "the Apps screen opens with its search pill and its two sides"; look apps-screen; fi
+  peek apps-screen
+  run_act 0 settings-set OK 20 --es key look.theme --es value dark
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN home >/dev/null 2>&1
+  wait_screen home-dark "Apps" 20 exact
+  if on_screen home-dark "Files" exact && on_screen home-dark "Vault apps"; then pass "Home draws in the dark theme"; else fail "Home draws in the dark theme"; look home-dark; fi
+  peek home-dark
+  run_act 0 settings-reset OK 20
+  run_act 0 settings-get OK 20 --es key look.glass
+  expect_last "look.glass=full (default)" "Reset puts every setting back to its default"
+  adb shell input keyevent KEYCODE_HOME
 
   # The reboot comes before pause and resume (0.1.1): run 13 rebooted a second after a resume, and after that boot
   # Android showed "Blocked by work policy" for the Vault copy (its apps had stayed suspended by the platform).
@@ -462,6 +819,29 @@ if [ "$PART" = "shell" ]; then
   expect_flag 0 com.android.camera2 suspended true "the shell suspends a personal app"
   run_act 0 personal OK 60 --es do UNSUSPEND --es pkg com.android.camera2
   expect_flag 0 com.android.camera2 suspended false "and unsuspends it"
+  # Phase 2: a personal app's own files, through the shell (D57), on the test app (it asks for All files and photos).
+  if bash ci/make_test_apk.sh "$OUT/testapp.apk"; then
+    adb install --user 0 -r "$OUT/testapp.apk" | tr -d '\r' | tail -1
+    run_act 0 rule OK 60 --es pkg dev.liquid.vault.testapp --es place personal --es own ALL
+    expect_all_files 0 dev.liquid.vault.testapp allow "own files of a personal app: All files (the shell's app-op)"
+    expect_perm 0 dev.liquid.vault.testapp android.permission.READ_MEDIA_IMAGES true "and its photos (the shell's grant)"
+    run_act 0 rule OK 60 --es pkg dev.liquid.vault.testapp --es place personal --es own NONE
+    expect_all_files 0 dev.liquid.vault.testapp deny "own files of a personal app: No files"
+    expect_perm 0 dev.liquid.vault.testapp android.permission.READ_MEDIA_IMAGES false "and no photos (the shell's revoke)"
+    run_act 0 rule OK 60 --es pkg dev.liquid.vault.testapp --es place personal --es own ANDROID
+    expect_all_files 0 dev.liquid.vault.testapp default "own files of a personal app: back to Android"
+    adb uninstall dev.liquid.vault.testapp | tr -d '\r' | tail -1
+  else
+    fail "a test app for a personal app's own files (ci/make_test_apk.sh)"
+  fi
+  # Phase 3: raw paths through the shell (D71): an app's Android/data folder, copied out through the staging folder.
+  adb shell appops set --user 0 "$PKG" MANAGE_EXTERNAL_STORAGE allow
+  adb shell "mkdir -p /sdcard/Documents /sdcard/Android/data/com.android.camera2/files && echo 'raw file' > /sdcard/Android/data/com.android.camera2/files/raw.txt"
+  run_act 0 files-list OK 60 --es side RAW --es path /storage/emulated/0/Android/data/com.android.camera2/files
+  expect_last "raw.txt" "the shell lists an app's Android/data folder"
+  run_act 0 files-copy OK 60 --es side RAW --es path /storage/emulated/0/Android/data/com.android.camera2/files/raw.txt --es to PERSONAL --es dir Documents
+  run_act 0 files-list OK 30 --es side PERSONAL --es path Documents
+  expect_last "raw.txt" "a raw file is copied to your personal files"
   COPY=$(vault_launchables | head -1)
   if [ -n "$COPY" ]; then
     note "copying $COPY back into the Vault with the shell, after taking it out"

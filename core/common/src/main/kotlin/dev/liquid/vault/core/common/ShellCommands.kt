@@ -118,6 +118,64 @@ object ShellCommands {
     fun uninstallSucceeded(output: String): Boolean = output.lineSequence().any { it.trim() == "Success" }
 
     /**
+     * Phase 2 (D57): a personal app's own files, set by the shell as one script. All files by app-op (allow for "All
+     * files", default for "Android decides", deny otherwise), then each storage or media permission the app asks for
+     * granted ("Photos and media", "All files") or revoked ("No files"); Android refuses some for some apps, so each
+     * line says how it went. "ok all-files" means the app-op was set, which is what makes the action done.
+     */
+    fun ownFiles(userId: Int, packageName: String, own: OwnFiles, requested: List<String>): List<String> {
+        val u = user(userId)
+        val p = pkg(packageName)
+        val mode = when (own) {
+            OwnFiles.ALL -> "allow"
+            OwnFiles.ANDROID -> "default"
+            OwnFiles.NONE, OwnFiles.MEDIA -> "deny"
+        }
+        // Android puts the All files app-op back for an app that does not ask for it (PermissionPolicyService, run 21):
+        // there is nothing to set then.
+        val asksAllFiles = MANAGE_EXTERNAL_STORAGE in requested
+        val lines = mutableListOf(
+            if (asksAllFiles) "appops set --user $u $p MANAGE_EXTERNAL_STORAGE $mode && echo 'ok all-files'"
+            else "echo 'ok all-files (it does not ask for All files)'",
+        )
+        val verb = when (own) {
+            OwnFiles.MEDIA, OwnFiles.ALL -> "grant"
+            OwnFiles.NONE -> "revoke"
+            OwnFiles.ANDROID -> null
+        }
+        if (verb != null) {
+            for (perm in requested.filter { it != MANAGE_EXTERNAL_STORAGE }) {
+                require(perm.matches(Regex("^[A-Za-z0-9_.]+$"))) { "not a permission name: $perm" }
+                lines += "pm $verb --user $u $p $perm >/dev/null 2>&1 && echo 'ok $perm' || echo 'no $perm'"
+            }
+        }
+        return listOf("sh", "-c", lines.joinToString("; "))
+    }
+
+    fun ownFilesDone(output: String): Boolean = output.lineSequence().any { it.trim().startsWith("ok all-files") }
+
+    // Phase 3 (D71): raw paths, given as arguments (never through a shell line), after RawPaths.clean.
+    private fun raw(path: String): String = requireNotNull(RawPaths.clean(path)?.takeIf { it == path }) { "not a clean absolute path: $path" }
+
+    private fun changeableRaw(path: String): String = raw(path).also { require(RawPaths.changeable(it)) { "too close to the top to change: $path" } }
+
+    fun rawList(dir: String): List<String> = listOf("find", raw(dir), "-mindepth", "1", "-maxdepth", "1", "-exec", "stat", "-c", "%n|%s|%Y|%F", "{}", "+")
+
+    fun rawStat(path: String): List<String> = listOf("stat", "-c", "%n|%s|%Y|%F", raw(path))
+
+    /** Copies a file or folder; the target must not exist yet (the file manager picks a free name first). */
+    fun rawCopy(from: String, to: String): List<String> = listOf("cp", "-r", raw(from), raw(to))
+
+    fun rawMove(from: String, to: String): List<String> = listOf("mv", changeableRaw(from), raw(to))
+
+    fun rawMkdir(path: String): List<String> = listOf("mkdir", raw(path))
+
+    /** Removes a file or a folder with all inside it. Only deep paths (RawPaths.changeable), after a typed confirmation. */
+    fun rawRemove(path: String): List<String> = listOf("rm", "-rf", changeableRaw(path))
+
+    const val MANAGE_EXTERNAL_STORAGE = "android.permission.MANAGE_EXTERNAL_STORAGE"
+
+    /**
      * The part of a failed `pm` answer worth showing: its first line plus the exception's own message when there is
      * one ("Exception occurred while executing 'hide': java.lang.SecurityException: Neither user 2000 nor current
      * process has android.permission.MANAGE_USERS."), never the stack trace. Null when the shell said nothing.

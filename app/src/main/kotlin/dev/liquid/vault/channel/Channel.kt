@@ -90,6 +90,86 @@ object Channel {
         return Env.app.contentResolver.call(uriFor(other), method, arg, extras)
     }
 
+    /**
+     * Android has not published the other copy's channel yet. For a second or two after the Vault comes back (Resume,
+     * a reboot) Android answers "Unknown authority" (Med's 0.5.0 report, 13:22:50: three errors right after Resume), and
+     * the call works once the Vault copy has started (0.6.0, D88).
+     */
+    fun isStarting(t: Throwable): Boolean =
+        t is IllegalArgumentException && t.message?.startsWith("Unknown authority") == true
+
+    /** How long a call waits for the other copy to start; it waits only while the Vault is running (not paused). */
+    private const val START_WAIT_MS = 8_000L
+    private const val START_STEP_MS = 300L
+
+    /**
+     * How long a call waits while the Vault is still locked. A Vault with a lock of its own stays locked after a restart
+     * until you open it (its copy cannot run before that), so a wait could only make every call slow; right after Resume
+     * it unlocks within a second or two.
+     */
+    private const val LOCKED_WAIT_MS = 3_000L
+    @Volatile private var lastWaitNote = 0L
+    @Volatile private var stayedLockedAt = Long.MIN_VALUE / 2
+
+    private fun mayWait(t: Throwable, started: Long): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!isStarting(t) || now - started > START_WAIT_MS) return false
+        // A paused Vault never publishes it: no point waiting.
+        val vault = (if (Env.isVaultSide) null else Env.vaultUser())
+        if (vault != null && runCatching { Env.um.isQuietModeEnabled(vault) }.getOrDefault(false)) return false
+        if (vault != null && runCatching { Env.um.isUserUnlocked(vault) }.getOrDefault(true) == false) {
+            // It stayed locked a moment ago: answer at once until it is unlocked.
+            if (now - stayedLockedAt < 60_000) return false
+            if (now - started > LOCKED_WAIT_MS) {
+                stayedLockedAt = now
+                DebugLog.event("Channel", "the Vault is still locked: its copy can answer once you unlock the Vault (open one of its apps)")
+                return false
+            }
+        }
+        if (now - lastWaitNote > 10_000) {
+            lastWaitNote = now
+            DebugLog.event("Channel", "the ${if (Env.isVaultSide) "personal" else "Vault"} copy is still starting (Android has not published its channel yet): waiting for it")
+        }
+        return true
+    }
+
+    /** [call], waiting (up to 8 s; 3 s while the Vault is locked) while the other copy is still starting; for coroutines. */
+    suspend fun callWhenStarted(method: String, arg: String? = null, extras: Bundle? = null): Bundle? {
+        val started = android.os.SystemClock.elapsedRealtime()
+        while (true) {
+            try {
+                return call(method, arg, extras)
+            } catch (e: IllegalArgumentException) {
+                if (!mayWait(e, started)) throw e
+                kotlinx.coroutines.delay(START_STEP_MS)
+            }
+        }
+    }
+
+    /** [call], waiting like [callWhenStarted]; for a thread that may block (files). */
+    fun callWhenStartedBlocking(method: String, arg: String? = null, extras: Bundle? = null): Bundle? {
+        val started = android.os.SystemClock.elapsedRealtime()
+        while (true) {
+            try {
+                return call(method, arg, extras)
+            } catch (e: IllegalArgumentException) {
+                if (!mayWait(e, started)) throw e
+                Thread.sleep(START_STEP_MS)
+            }
+        }
+    }
+
+    /** Opens a file of the other side's storage, as the other copy serves it (Phase 2 bridge, D58). */
+    fun openStore(path: String, mode: String): ParcelFileDescriptor? = openArea("store", path, mode)
+
+    /** Opens a file the other copy serves: "store" (its side's storage) or "locked" (the Locked folder, D65). */
+    fun openArea(area: String, path: String, mode: String): ParcelFileDescriptor? {
+        val other = otherUserId() ?: error("there is no other copy")
+        val builder = uriFor(other).buildUpon().appendPath(area)
+        path.split('/').filter { it.isNotEmpty() }.forEach { builder.appendPath(it) }
+        return Env.app.contentResolver.openFileDescriptor(builder.build(), mode)
+    }
+
     /** Opens a file the other copy serves (the bridge's test folder), read-only. */
     fun open(path: String): ParcelFileDescriptor? {
         val other = otherUserId() ?: error("there is no other copy")
@@ -192,6 +272,36 @@ class ChannelProvider : ContentProvider() {
             "report" -> Bundle().apply { putString("text", Reports.build(context, includeOtherSide = false)) }
             "run" -> Bundle().apply { putString("json", ChannelCalls.runHeadless(context, arg ?: "", extras)) }
             "bridgeList" -> TestFolder.listForChannel(arg ?: "")
+            // Phase 2 (D58, D59): this side's storage for the other copy's bridge, the rules, and this copy's access log.
+            "storeInfo" -> dev.liquid.vault.bridge.SideStore.info()
+            "storeList" -> dev.liquid.vault.bridge.SideStore.list(arg ?: "")
+            "storeStat" -> dev.liquid.vault.bridge.SideStore.stat(arg ?: "")
+            "storeCreate" -> Bundle().apply {
+                putString("path", dev.liquid.vault.bridge.SideStore.create(extras?.getString("parent") ?: "", extras?.getString("name") ?: "", extras?.getString("mime") ?: "application/octet-stream"))
+            }
+            "storeDelete" -> Bundle().apply { dev.liquid.vault.bridge.SideStore.delete(arg ?: ""); putBoolean("ok", true) }
+            "storeRename" -> Bundle().apply {
+                putString("path", dev.liquid.vault.bridge.SideStore.rename(extras?.getString("path") ?: "", extras?.getString("name") ?: ""))
+            }
+            "storeMove" -> Bundle().apply {
+                putString("path", dev.liquid.vault.bridge.SideStore.move(extras?.getString("path") ?: "", extras?.getString("toDir") ?: ""))
+            }
+            // Phase 3 (D65): the Locked folder, for the Vault copy's bridge, only while a rule lets a Vault app reach it.
+            "lockedList" -> lockedFor(context, write = false).let { dev.liquid.vault.bridge.LockedStore.list(arg ?: "") }
+            "lockedStat" -> lockedFor(context, write = false).let { dev.liquid.vault.bridge.LockedStore.stat(arg ?: "") }
+            "lockedCreate" -> lockedFor(context, write = true).let {
+                Bundle().apply { putString("path", dev.liquid.vault.bridge.LockedStore.create(extras?.getString("parent") ?: "", extras?.getString("name") ?: "", extras?.getString("mime") ?: "application/octet-stream")) }
+            }
+            "lockedDelete" -> lockedFor(context, write = true).let { Bundle().apply { dev.liquid.vault.bridge.LockedStore.delete(arg ?: ""); putBoolean("ok", true) } }
+            "lockedRename" -> lockedFor(context, write = true).let {
+                Bundle().apply { putString("path", dev.liquid.vault.bridge.LockedStore.rename(extras?.getString("path") ?: "", extras?.getString("name") ?: "")) }
+            }
+            "rulesSync" -> Bundle().apply { dev.liquid.vault.rules.RulesStore.mirror(context, arg ?: ""); putBoolean("ok", true) }
+            "rulesGet" -> Bundle().apply { putString("json", dev.liquid.vault.rules.RulesStore.json(context)) }
+            "vaultOwnFiles" -> dev.liquid.vault.rules.OwnFilesControl.applyInVault(context, extras?.getString("pkg") ?: "", dev.liquid.vault.core.common.OwnFiles.valueOf(arg ?: ""))
+            "accessLog" -> Bundle().apply { putStringArrayList("lines", ArrayList(AccessLog.jsonLines())) }
+            "appAsks" -> dev.liquid.vault.rules.OwnFilesControl.asks(context, arg ?: "")
+            "bridgeGrant" -> dev.liquid.vault.bridge.BridgeGrants.grant(context, extras?.getString("pkg") ?: "", arg ?: "", extras?.getString("file"), extras?.getString("area"))
             // Phase 1: the personal copy asks the Vault's owner (VaultService checks it runs in the Vault copy).
             "vaultApps" -> dev.liquid.vault.vault.VaultService.apps(context)
             "vaultAppAction" -> dev.liquid.vault.vault.VaultService.appAction(context, arg ?: "", extras?.getString("pkg") ?: "")
@@ -229,6 +339,13 @@ class ChannelProvider : ContentProvider() {
         }
     }
 
+    /** The personal copy serves the Locked folder to the Vault copy only while a rule lets a Vault app reach it. */
+    private fun lockedFor(context: Context, write: Boolean) {
+        if (Env.isVaultSide) throw IllegalStateException("the Locked folder is on the personal side")
+        val (read, change) = dev.liquid.vault.core.common.AccessRules.lockedUnion(dev.liquid.vault.rules.RulesStore.rules(context), dev.liquid.vault.core.common.Place.VAULT)
+        if (!read || (write && !change)) throw SecurityException("no Vault app may ${if (write) "change" else "reach"} the Locked folder")
+    }
+
     private fun ping(context: Context): Bundle = Bundle().apply {
         putString("side", Env.side().id)
         putInt("user", Env.myUserId)
@@ -245,6 +362,13 @@ class ChannelProvider : ContentProvider() {
         Env.init(context)
         enforceCaller()
         val segments = uri.pathSegments
+        // Phase 2: this side's storage for the other copy's bridge, in any mode the bridge allowed (D58).
+        if (segments.firstOrNull() == "store") return dev.liquid.vault.bridge.SideStore.open(segments.drop(1).joinToString("/"), mode)
+        // Phase 3: the Locked folder, for the Vault copy's bridge, as far as the rules let Vault apps reach it (D65).
+        if (segments.firstOrNull() == "locked") {
+            lockedFor(context, write = mode != "r")
+            return dev.liquid.vault.bridge.LockedStore.open(segments.drop(1).joinToString("/"), mode)
+        }
         require(segments.firstOrNull() == "test") { "only the test folder is served" }
         val relative = segments.drop(1).joinToString("/")
         if (mode != "r") {

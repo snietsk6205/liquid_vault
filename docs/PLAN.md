@@ -9,10 +9,10 @@ what Med tests on the phone is in `TESTING.md`.*
 | Phase | State |
 |---|---|
 | 0. Proof (Diagnostics) | **Done.** Phone tests of 0.1.0 and 0.1.1 (results: `DECISIONS.md` D25–D41). Still open, not blocking: B3 (refused app), D1/V2 (destroy, shell create: in Phase 1's test), the cause of "no debugging features" coming and going (D37). |
-| 1. Vault core | **Built** (release 0.2.0): Home, Apps (both sides), the Vault's lock, VPN, settings, the waiting-actions queue, boot reminders. **Gate:** Med's test (`TESTING.md` § Phase 1). Decisions D42–D54, questions Q5–Q6. |
-| 2. Access rules | Not started |
-| 3. File manager | Not started |
-| 4. Design | Not started (Phase 0 already uses the kit's settings look) |
+| 1. Vault core | **Done.** Phone test of 0.2.0: every step passed but step 12, copying a downloaded app without the shell (D61), fixed in 0.3.0 (D55). Decisions D42–D54, questions Q5–Q6. |
+| 2. Access rules | **Done.** Phone test of 0.3.0 and a week of real use (D63). Decisions D55–D62. |
+| 3. File manager | **Done.** Phone test of 0.4.0 (D81). Decisions D63–D71. |
+| 4. Design | **Built** (0.5.0, then 0.6.0). 0.5.0 passed on the phone (D89): settings declared once (search, reset, changed dots, recently changed, one-file backup), the app's own background, glass on what floats, a colour per side, Motion and feel, Files options, the frame meter. Med's review asked for floating pills: 0.6.0 (D83–D88). **Gate:** Med's test of 0.6.0 (`TESTING.md` § 0.6.0). Decisions D72–D89. |
 | 5. Launcher integration | Not started |
 
 ## How the app is built (all phases)
@@ -155,15 +155,44 @@ bridge (the mechanism chosen in Phase 0: bridge B, which keeps the Work tab clos
 "All files" per app per side (app-op), access log screen, rules
 backup/export. Optional Locked folder (inside the personal copy's private data).
 
+**Built in 0.3.0** (D55–D62): for each app on each side, *its own files* (Android decides / No files / Photos and media /
+All files: owner policy and app-op in the Vault, the shell on the personal side) and *the other side's files* through
+the bridge (none / chosen folders / all, read-only or read-write), five presets; the bridge both ways (personal apps
+see "Liquid Vault · Vault files", Vault apps "Liquid Vault · Personal files"), each call decided by calling package and
+logged; the access log of both copies; backup and restore (typed REPLACE). The Work tab is closed for good (bridge A
+and B1 retired, D60). The Locked folder moves to Phase 3 (D62).
+
 ## Phase 3 — File manager
 
 Material Files' file-system core (GPL-3.0); Personal / Vault / Locked folder; copy and move across sides through the
-bridge; shell mode for raw paths.
+bridge; shell mode for raw paths. The Locked folder (brief decision 5, from Phase 2, D62).
+
+**Built in 0.4.0** (D63–D71), lean and in Liquid Vault's own code (Med: "what you recommend", D64): Files with four
+places (Personal, Vault through the channel, the Locked folder, Raw through the shell); open with and share through
+one-time links; new folder, rename, delete (typed DELETE); copy and move in a foreground service with progress and
+Cancel, never overwriting. The Locked folder opens after Android's fingerprint/face/PIN check and locks when the app
+leaves; apps reach it only with its own access rule, through a second "Liquid Vault" place in the picker.
 
 ## Phase 4 — Design
 
 Liquid design from the kit: glass on the few floating surfaces, wallpaper colours, WM-Keyboard-style settings with
 search, reset, backup and live previews.
+
+**Built in 0.5.0** (D72–D80), with Med's three choices: the background is **the wallpaper's colours** (a picture or
+plain in Settings, with a live preview), **a colour per side** (Vault purple, personal blue, the rest Material You),
+and a **thumb-first Home** (status at the top, a glass bar with Files, Apps, Pause/Resume and Lock now at the
+bottom). Every option is declared once in `core/common` (`VaultSettings`); Settings (Look, Motion and feel, Files,
+Vault and shell, Backup), its search, the changed dots, Reset, Recently changed and the one-file backup come from
+it. The frame meter measures smoothness on the phone (Diagnostics › Smoothness).
+
+**0.6.0, the pills** (D83–D88; Med's review of 0.5.0, agreed on a clickable mockup): Home, Files, Apps and Access
+rules lose their big headings for a small pill at the top (only what is needed; hold it to choose what it shows) and
+a pill floating under the thumb; Settings pages and the rule editor keep WM Keyboard's headings. Home's bottom pill
+is customizable (2–5 buttons, names, wide/left/right; hold to rearrange; Settings › Pills). Files' places (Personal,
+Vault, Locked, Raw) are icons in the bottom pill, a + makes folders and imports files, tapping a file opens it, and
+holding a row opens its menu where you hold. Apps and Access rules: search at the top, the two sides at the bottom.
+Lists fade under the pills (no live blur). The pills are drawn once over the pages (`PillChrome`), and each screen
+hands over what they show. Also: calls to the Vault copy wait for it right after Resume (D88).
 
 ## Phase 5 — Launcher integration
 

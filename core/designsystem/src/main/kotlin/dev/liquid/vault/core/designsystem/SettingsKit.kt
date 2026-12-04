@@ -63,6 +63,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
 /*
@@ -130,8 +131,14 @@ data class KitBarTints(val expanded: Color, val collapsed: Color)
 fun kitBarTints(accent: Color?): KitBarTints {
     val surface = MaterialTheme.colorScheme.surface
     val container = MaterialTheme.colorScheme.surfaceContainer
-    if (accent == null) return KitBarTints(surface, container)
     val dark = kitDark()
+    // Liquid Vault (Phase 4, D73): over the app's own background the heading is a faint wash of the place's hue and the
+    // bar it leaves when scrolled is nearly opaque, so the background shows through the top of every page.
+    if (LocalKitPageColor.current == Color.Transparent) {
+        val bar = (if (accent == null) container else lerp(container, accent, if (dark) 0.18f else 0.13f)).copy(alpha = 0.94f)
+        return KitBarTints(expanded = accent?.copy(alpha = if (dark) 0.10f else 0.07f) ?: Color.Transparent, collapsed = bar)
+    }
+    if (accent == null) return KitBarTints(surface, container)
     return KitBarTints(
         expanded = lerp(surface, accent, if (dark) 0.07f else 0.05f),
         collapsed = lerp(container, accent, if (dark) 0.18f else 0.13f),
@@ -155,7 +162,7 @@ val LocalKitInGroup = compositionLocalOf { false }
  */
 @Composable
 fun KitGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val color = MaterialTheme.colorScheme.surfaceContainer
+    val color = kitCardColor()
     val bounds = remember { ArrayList<Pair<Float, Float>>() }
     Layout(
         content = { CompositionLocalProvider(LocalKitInGroup provides true, content = content) },
@@ -212,12 +219,28 @@ fun Modifier.kitLoneCard(): Modifier {
     return this
         .padding(horizontal = 16.dp, vertical = 2.dp)
         .clip(RoundedCornerShape(GroupEndCorner))
-        .background(MaterialTheme.colorScheme.surfaceContainer)
+        .background(kitCardColor())
+}
+
+/**
+ * The cards' colour: the theme's container, a little see-through when the app draws its own background (Liquid Vault,
+ * D73), so the wallpaper's colours tint the cards too. Plain alpha, no glass: cards are rows of lists.
+ */
+@Composable
+fun kitCardColor(): Color {
+    val c = MaterialTheme.colorScheme.surfaceContainer
+    return if (LocalKitPageColor.current == Color.Transparent) c.copy(alpha = 0.86f) else c
 }
 
 // ---- motion ----
 
 /** A page push's length, and its curve: Material's emphasized decelerate (leaves fast, lands slowly). */
+/**
+ * Liquid Vault (Phase 4, D73): the colour behind a page. Null is the theme's surface; the app gives Transparent when it
+ * draws its own background (the wallpaper-colour gradient or your picture) for the glass to bend.
+ */
+val LocalKitPageColor = androidx.compose.runtime.compositionLocalOf<androidx.compose.ui.graphics.Color?> { null }
+
 const val KitNavMs = 340
 val KitNavEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
 
@@ -288,7 +311,7 @@ fun KitScaffold(
     val folding = if (scroll) own else headerScroll
     val headPx = with(androidx.compose.ui.platform.LocalDensity.current) { KitHeadingFold.toPx() }
     val collapsed: () -> Float = { ((folding?.value ?: 0) / headPx).coerceIn(0f, 1f) }
-    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+    Surface(color = LocalKitPageColor.current ?: MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Box(
                 Modifier
@@ -513,7 +536,7 @@ fun KitNavRow(
 @Composable
 fun KitCard(
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.surfaceContainer,
+    color: Color = kitCardColor(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
@@ -636,7 +659,11 @@ fun KitSegments(labels: List<String>, selected: Int, modifier: Modifier = Modifi
         label = "segmentHighlight",
     )
     val shape = RoundedCornerShape(50)
-    Box(
+    val labelStyle = MaterialTheme.typography.labelLarge
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val pad = 8.dp
+    androidx.compose.foundation.layout.BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -645,42 +672,74 @@ fun KitSegments(labels: List<String>, selected: Int, modifier: Modifier = Modifi
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
     ) {
-        // The highlight, under the labels.
+        // Each label's width as if chosen (semibold, a little wider), so a label never outgrows its segment when picked.
+        val natural = remember(labels, labelStyle, density) {
+            val chosen = labelStyle.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            labels.map { measurer.measure(it, chosen, maxLines = 1, softWrap = false).size.width + with(density) { 2 * pad.toPx() } }
+        }
+        val inset = with(density) { 6.dp.toPx() } // the highlight sits 3 dp inside the pill
+        val total = if (constraints.hasBoundedWidth) constraints.maxWidth - inset else natural.sum()
+        val shares = remember(natural, total, count) { segmentShares(natural, total, count) }
+        val starts = remember(shares) { shares.runningFold(0f) { at, w -> at + w } }
+        // The highlight, under the labels; between two segments of different widths it changes width as it slides.
         Box(
             Modifier
                 .fillMaxSize()
                 .padding(3.dp)
                 .drawBehind {
-                    val w = size.width / count
+                    val a = kotlin.math.floor(slide).toInt().coerceIn(0, (count - 2).coerceAtLeast(0))
+                    val b = (a + 1).coerceAtMost(count - 1)
+                    val f = slide - a
+                    val left = starts[a] + (starts[b] - starts[a]) * f
+                    val w = shares[a] + (shares[b] - shares[a]) * f
                     drawRoundRect(
                         accent.copy(alpha = 0.22f),
-                        topLeft = androidx.compose.ui.geometry.Offset(w * slide, 0f),
+                        topLeft = androidx.compose.ui.geometry.Offset(left, 0f),
                         size = androidx.compose.ui.geometry.Size(w, size.height),
                         cornerRadius = CornerRadius(size.height / 2f),
                     )
                 },
         )
-        Row(Modifier.fillMaxSize()) {
+        val biggest = if (labelStyle.fontSize.isSp) labelStyle.fontSize else 14.sp
+        Row(Modifier.fillMaxSize().padding(horizontal = 3.dp)) {
             labels.forEachIndexed { i, label ->
                 val on = i == index
                 Box(
                     Modifier
-                        .weight(1f)
+                        .width(with(density) { shares[i].toDp() })
                         .fillMaxHeight()
                         .clip(shape)
-                        .clickable { onSelect(i) },
+                        .clickable { onSelect(i) }
+                        .padding(horizontal = pad),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
+                    // Only when even the widened segments cannot hold the labels (a narrow phone, a big font) do they shrink.
+                    androidx.compose.foundation.text.BasicText(
                         label,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium),
-                        color = if (on) (if (kitDark()) accent else lerp(accent, Color.Black, 0.3f)) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = labelStyle.copy(
+                            fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
+                            color = if (on) (if (kitDark()) accent else lerp(accent, Color.Black, 0.3f)) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
                         maxLines = 1,
+                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = biggest, stepSize = 0.25.sp),
                     )
                 }
             }
         }
     }
+}
+
+/**
+ * How wide each of [count] segments is, out of [total] pixels, given each label's [natural] width (padding included):
+ * equal while every label fits an equal share (most controls); otherwise each label's own width plus an equal part of
+ * what is left, as iOS does for long labels; if even that does not fit, in proportion to the labels, which then shrink.
+ */
+internal fun segmentShares(natural: List<Float>, total: Float, count: Int): List<Float> {
+    if (count <= 0) return emptyList()
+    val equal = total / count
+    if (natural.size != count || natural.all { it <= equal }) return List(count) { equal }
+    val sum = natural.sum()
+    return if (sum <= total) natural.map { it + (total - sum) / count } else natural.map { it * total / sum }
 }
 
 /**

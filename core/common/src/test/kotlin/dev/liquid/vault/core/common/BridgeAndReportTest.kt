@@ -71,4 +71,17 @@ class BridgeAndReportTest {
         val e = SecurityException("Admin is not affiliated", IllegalStateException("x"))
         assertEquals("SecurityException: Admin is not affiliated (cause: IllegalStateException: x)", e.asEvidence())
     }
+
+    @Test
+    fun theReportSumsUpTheAccessLogPerApp() {
+        val reads = (1..200).map { AccessEntry(1_795_700_000_000L + it, "V", "me.zhanghai.android.files", 10, "read", "00sync00/a$it.jpg", true, "all personal files") }
+        val refused = AccessEntry(1_795_700_001_000L, "B", "com.google.android.gm", 0, "read", "Documents/x.pdf", false, "no access")
+        val lines = Report.accessSummary(reads + refused)
+        org.junit.Assert.assertTrue(lines.first().startsWith("201 calls since"))
+        org.junit.Assert.assertTrue(lines.any { it.contains("me.zhanghai.android.files: 200 allowed, 0 refused") })
+        org.junit.Assert.assertTrue(lines.any { it.contains("com.google.android.gm: 0 allowed, 1 refused") })
+        org.junit.Assert.assertTrue(lines.indexOf("latest refused:") in 1 until lines.indexOf("latest calls:"))
+        org.junit.Assert.assertTrue(lines.size < 40)
+        org.junit.Assert.assertEquals(listOf("no app has used the bridge yet"), Report.accessSummary(emptyList()))
+    }
 }

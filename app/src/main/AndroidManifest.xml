@@ -30,6 +30,11 @@
       MagicOS ignores a grant of an undeclared permission).
     -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
+    <!-- Phase 3: the Locked folder opens after Android's own check (fingerprint, face or PIN). -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Phase 3: copying and moving files keeps going while you do something else (a notification with Cancel). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <!--
       Shevery's own client permission (requested, never defined here). The official Shizuku client library adds the
@@ -232,5 +237,18 @@
             android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
             android:theme="@style/Theme.LiquidVault.Invisible" />
+        <!-- ===== Phase 3: the file manager ===== -->
+
+        <!-- Open with and Share: one-time links, read-only, given only to the app you pick (D70). -->
+        <provider
+            android:name=".files.ShareProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+        <!-- Copying and moving between Personal, Vault, Locked and raw paths, with progress and Cancel (D68). -->
+        <service
+            android:name=".files.TransferService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
     </application>
 </manifest>

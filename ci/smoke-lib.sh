@@ -111,6 +111,12 @@ tap_text() {
   pos=$(python3 ci/find_text.py "$OUT/$1.xml" "$2" ${3:-}) || return 1
   adb shell input tap $pos
 }
+# hold_text <name> <text> [exact] : a long press (0.9 s) on the first node whose text or description matches.
+hold_text() {
+  local pos
+  pos=$(python3 ci/find_text.py "$OUT/$1.xml" "$2" ${3:-}) || return 1
+  adb shell input swipe ${pos% *} ${pos#* } ${pos% *} ${pos#* } 900
+}
 peek() {
   adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true
   echo "-- screen: $1"
@@ -122,12 +128,38 @@ texts() {
 }
 look() { peek "$1"; texts "$1" "${2:-40}"; }
 
+# anr_check <name> : a slow emulator can show "<app> isn't responding" over any screen (github-fast-ci android.md:
+# detect it, dismiss it, note it, keep the trace). The trace from /data/anr (root on google_apis images) says why and
+# where each main thread was, so a stall of Liquid Vault itself is told apart from a starved emulator.
+ANRS=0
+anr_check() {
+  local name=$1 latest trace
+  on_screen "$name" "isn't responding" || return 1
+  ANRS=$((ANRS + 1))
+  note "a \"not responding\" dialog was on screen at $name ($(python3 ci/describe_ui.py "$OUT/$name.xml" 1 | head -1 | sed -E 's/ +/ /g' | cut -c1-90)); tapped Wait"
+  latest=$(adb shell su 0 ls -t /data/anr 2>/dev/null | tr -d '\r' | grep '^anr_' | head -1)
+  if [ -n "$latest" ]; then
+    trace="$OUT/anr-$ANRS.txt"
+    adb shell su 0 cat "/data/anr/$latest" > "$trace" 2>/dev/null || true
+    echo "      the trace ($latest, kept as anr-$ANRS.txt):"
+    python3 ci/anr_summary.py "$trace" 16
+  else
+    echo "      (no ANR trace readable in /data/anr)"
+  fi
+  tap_text "$name" "Wait" exact || true
+  sleep 1
+  dump "$name"
+  return 0
+}
+
 # wait_screen <name> <text> <seconds> [exact] : dumps the screen until the text is on it (the last dump stays as <name>).
-# A screen still moving cannot be dumped ("could not get idle state"): it is tried again.
+# A screen still moving cannot be dumped ("could not get idle state"): it is tried again. A "not responding" dialog is
+# dismissed on the way (anr_check).
 wait_screen() {
   local name=$1 text=$2 end=$((SECONDS + $3)) mode=${4:-} start=$SECONDS
   while :; do
     dump "$name"
+    anr_check "$name" || true
     if on_screen "$name" "$text" $mode; then note_wait "$start" 0 "screen: $text"; return; fi
     if [ "$SECONDS" -ge "$end" ]; then note_wait "$start" 1 "screen: $text"; return; fi
     sleep 0.4
@@ -139,6 +171,7 @@ wait_gone() {
   local name=$1 text=$2 end=$((SECONDS + $3)) mode=${4:-} start=$SECONDS
   while :; do
     dump "$name"
+    anr_check "$name" || true
     if dump_ok "$name" && ! on_screen "$name" "$text" $mode; then note_wait "$start" 0 "gone: $text"; return; fi
     if [ "$SECONDS" -ge "$end" ]; then note_wait "$start" 1 "gone: $text"; return; fi
     sleep 0.4

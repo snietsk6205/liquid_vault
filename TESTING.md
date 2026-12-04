@@ -2,7 +2,303 @@
 
 One section per phase gate. Do the steps in order; each says what you should see. Commands are for your Linux PC
 (fish shell) with the phone on USB (or wireless) debugging; everything else is taps. When you are done, send me the
-reports (step 30) and anything that surprised you (a screenshot helps).
+report (the last step of each section) and anything that surprised you (a screenshot helps).
+
+## 0.6.0 — The pills (release 0.6.0)
+
+About 20 minutes. Keep your Vault as it is. Each step says what to do and what you should see; if something looks
+or feels different, note the step number (a screenshot helps).
+
+### Install
+
+1. Install 0.6.0 over 0.5.0 (the APK from the release page):
+
+   ```fish
+   adb install -r ~/Downloads/LiquidVault-0.6.0-build*.apk
+   ```
+
+2. Open **Liquid Vault**. No big heading any more: at the top, a small pill with a green dot and **Vault running**,
+   a padlock (closed when the Vault is locked, open when not) and a terminal whose dot is green when the shell is
+   connected; the **gear** in its own circle on the right. At the bottom, a floating pill with **Files**, **Apps**,
+   **Pause** and **Lock now**.
+
+### Home
+
+3. Scroll the middle of Home: the cards slide under both pills and fade out at their edges; no hard line cuts them.
+4. Hold the top pill: under it, **The top pill shows** with four switches. Turn on **How many Vault apps**: the
+   number appears in the pill. Tap outside to close.
+5. Tap the gear: Settings (with its big heading, as before). Back.
+6. Hold **Files** in the bottom pill: the buttons wiggle for a moment, each with a **−**, and a tray opens above
+   them: the buttons you can add, **Names** and **Bar**, and **Done**.
+7. Drag **Files** to the right end: the others make room as your finger passes; let go and it stays there. Tap the
+   − on **Lock now**: it goes. Tap **Rules** in the tray: it joins at the end. **Names › Off**, then **Bar › Left**:
+   the pill shrinks to its icons, on the left. Tap **Done**.
+8. Lock now is not in the pill any more, so the Vault's card has a **Lock now** button (only if the Vault has a lock
+   of its own). Tap **Rules** in the pill: Access rules. Back.
+9. Home › **Settings › Pills**: the same choices (the buttons in order, numbered). Put everything back with
+   **Reset** on each changed row: Files, Apps, Pause, Lock now, with names, wide.
+
+### Pause and resume (the fix)
+
+10. **Pause**: the top pill turns grey, **Vault paused**. Tap **Resume**, then **Apps** at once: the Vault's apps
+    come (it may take a second or two), with no "could not list the Vault's apps" message.
+
+### Files
+
+11. Tap **Files**. The top pill: Back, the place's icon, where you are, how many items, and **⋯**. The bottom pill
+    turned into four icons: **Personal** (with its name), the Vault (briefcase), Locked (padlock), Raw (terminal),
+    and a **+** in its own circle.
+12. Tap the briefcase: its name shows, the list is the Vault's files, the folders turn purple. Tap the padlock:
+    "The Locked folder is locked" › **Unlock**. Tap the terminal (Raw). Back to **Personal**.
+13. Open **DCIM**: the top pill says "Personal › DCIM". Tap that text: a menu of the folders above, the one you are in
+    ticked; tap **Personal**. The Back arrow also goes up a folder, and out of Files from the top.
+14. Tap a photo: it opens straight in your photo app. Back.
+15. Hold a file: the row lifts, the page dims, and its menu opens next to your finger: **Open with…**, **Share**,
+    **Copy to…**, **Move to…**, **Rename**, **Select**, **Delete**. Hold one near the bottom of the screen: the menu
+    opens above it. Tap outside to close.
+16. Hold a file › **Select**: the top pill says **1 selected** with **All**; the bottom pill has Copy, Move, Share,
+    Rename and Delete. Tap another file: **2 selected**, and Rename goes. The **×** ends the selection.
+17. **⋯**: Order (**Name**, **Newest first**, **Largest first**), **Show hidden files**, **Select all**, **New
+    folder**, **Read it again**. Try Newest first, then Name again.
+18. Hold the top pill: **How many items** and **Free space**. Turn Free space on: "… free" shows in the pill.
+19. **+ › New folder** › call it **pill test**: it appears. **+ › Import files** › pick any file from Downloads:
+    "1 file imported". Delete both (hold › **Delete** › type DELETE).
+20. Pull the list down: it is read again.
+
+### Apps and Access rules
+
+21. Home › **Apps**: the top pill is a search (**Search by name**) with Back; the bottom pill has **Vault** and
+    **Personal**, each with its number. Type a few letters: the list narrows. Tap **Personal**: your apps. Tap an app:
+    its sheet, as before.
+22. Home › **Access rules**: the same pills. Tap an app: its rule opens without pills, under its heading, as before.
+    Back.
+
+### Smoothness and the report
+
+23. (Optional, 3 minutes: it tells me what makes the frames heavy.) Use Home and Files for 30 seconds each (scroll,
+    open a folder). Then **Settings › Look › Glass › Tinted** and do the same; then **Background › Plain** and the
+    same. Put both back (Reset).
+24. Home › **Diagnostics** › **Copy report** and send it, with the step numbers where you saw something else, and in
+    a few words: do the pills feel right? Is anything too small to hit? What would you change?
+
+## Phase 4 — The design (release 0.5.0)
+
+About 25 minutes. Keep your Vault as it is. Each step says what to tap and what you should see; if something looks
+different, note the step number and what you saw (a screenshot helps a lot for this phase).
+
+### Install
+
+1. Install 0.5.0 over 0.4.0 (the APK from the release page):
+
+   ```fish
+   adb install -r ~/Downloads/LiquidVault-0.5.0-build*.apk
+   ```
+
+2. Open **Liquid Vault**. Home looks different: behind everything a soft gradient in your wallpaper's colours; at
+   the top the cards **The Vault is running** and **Shell**; at the bottom, under your thumb, a glass bar with four
+   big buttons: **Files**, **Apps**, **Pause**, **Lock now** (or **Lock**).
+
+### Home
+
+3. Press **Files** and hold it a moment: it squashes like a drop and you feel a light tick. Let go: Files opens.
+   Back. **Apps** opens the Vault's apps. Back.
+4. **Pause**: the card says "The Vault is paused" and the button becomes **Resume**. Tap **Resume**.
+5. **Lock now** (if the Vault has a lock of its own): open a Work app, it asks for the Vault's lock. If the button
+   says **Lock**, it opens the page to set one (you need not set it).
+6. Scroll the middle of Home: the big heading folds into the bar; the glass bar stays at the bottom.
+
+### Settings
+
+7. Home › More › **Settings**: five rows with coloured tiles, **Look**, **Motion and feel**, **Files**, **Vault and
+   shell**, **Backup**, and at the bottom a glass **Search settings** pill.
+8. Tap the pill and type **dark**: "Look › Light or dark" appears with its buttons right there. Tap **Dark**: the
+   whole app turns dark at once, the status bar icons too. Tap ×: at the top, **Recently changed** shows it, with a
+   dot and **Reset**. Tap **Reset**: back to the phone's mode.
+9. Type **wallpapr** (with the typo) in the search: "Look › Background" is found anyway. Clear it.
+
+### Look
+
+10. Tap **Look**: the tile flies into the page's heading; under it the way back, "Settings › Look". At the top, a
+    live preview: your background, the two side chips (The Vault purple, Personal blue) and a glass bar.
+11. **Glass**: tap **Frosted**, then **Tinted**, then **Liquid**, and watch the preview's bar change (Liquid bends
+    the colours behind its edges).
+12. **A colour per side** off: the chips, the tiles and Home's buttons take your wallpaper's colours. Turn it on
+    again.
+13. **Background › A picture**: a card "No picture yet" › **Choose a picture** › pick a photo: it becomes the
+    background of the preview and of every screen. Move **Picture blur** and **Picture dim**: it changes as you
+    drag. **Remove it**, then **Background › Wallpaper colours**.
+14. (Optional) Change your phone's wallpaper, then open Liquid Vault: its colours follow.
+
+### Motion, Files, Vault and shell
+
+15. **Motion and feel**: tap the **Try it** card, a drop crosses it. **Feel › Lively**: it bounces at the end.
+    **Speed** at 200 %: everything is quicker, pages too. **Haptics** off: no more ticks. Put them back (Reset).
+16. **Files**: **Show hidden files** on, then Home › Files: names starting with a dot appear. **Order › Newest
+    first**: the newest files come first (folders always first). Put them back.
+17. **Files › The Locked folder locks › 1 minute after**. Files › **Locked** › **Unlock**. Leave Liquid Vault for
+    about 20 seconds and come back: still open. Leave it for more than a minute: it asks again. Put it back to
+    **When you leave**.
+18. **Vault and shell**: the switch "Show Liquid Vault in the Work tab" and the two boot options are here now, as
+    you set them in 0.2.0.
+
+### Backup
+
+19. **Backup › Save a backup** › choose Download › Save: "Backup saved: … settings, … rules".
+20. Change something (Look › Glass › Frosted). **Backup › Restore a backup** › the file you saved: it says what it
+    will do; type **REPLACE** › **Restore**: Glass is back as it was, and your access rules are all there.
+21. Settings (first page) › **Reset every setting** (only shown when something differs from the defaults) › type
+    **RESET**: everything is back to the defaults.
+
+### Smoothness and the report
+
+22. Use the app for a minute (scroll Home, open Settings and Files), then Home › More › **Diagnostics**: a new
+    card **Smoothness** shows lines like "640 drawn, 3 late (0.5 %) … home".
+23. **Copy report** and send it, with the step numbers where you saw something else, and in a few words: does it
+    feel smooth? Is the glass bar easy to read on your wallpaper? What would you change in the look?
+
+## Phase 3 — Files and the Locked folder (release 0.4.0)
+
+About 25 minutes. Keep your Vault as it is. Each step says what to tap and what you should see; if something looks
+different, note the step number and what you saw.
+
+### Install
+
+1. Install 0.4.0 over 0.3.0 (the APK from the release page):
+
+   ```fish
+   adb install -r ~/Downloads/LiquidVault-0.4.0-build*.apk
+   ```
+
+2. Open **Liquid Vault**. On Home, under **Apps**, there is a new row **Files**. Tap it: four tabs at the top,
+   **Personal**, **Vault**, **Locked**, **Raw**, and under them where you are ("Personal").
+
+### Moving around
+
+3. **Personal** tab: your phone's storage (Download, Pictures, Documents…). Tap **Download**: the path line says
+   "Personal › Download". The phone's back gesture goes up one folder; tapping "Personal" in the path line goes to
+   the top.
+4. **Vault** tab: the Vault's storage (the same folders the Work apps see).
+
+### Copy and move between the sides
+
+5. **Personal** tab › Download › long-press a small file (a picture or a PDF): it is ticked and a row of buttons
+   appears. Tap **Copy to…**: a window with the four places; choose **Vault**, open *Download*, tap **Copy here**.
+   A card at the top shows the progress, then "Copied 1 file … to Vault › Download"; Android's notification shade
+   shows it too while it runs.
+6. **Vault** tab › Download: the file is there. Copy the same file again the same way: the second one is called
+   "name (1).ext" (nothing is overwritten).
+7. **Vault** tab › Download › tap "name (1).ext" › **Move to…** › **Personal** › Download › **Move here**. It leaves
+   the Vault and appears in your Download.
+
+### The Locked folder
+
+8. **Locked** tab: a card "The Locked folder" › **Unlock**. Android asks for your fingerprint (or face, or your PIN).
+   After it, the folder is empty and works like the others.
+9. **Personal** tab › Download › tap a picture › **Move to…** › **Locked** › **Move here**. **Locked** tab: the
+   picture is there; open Android's Files app or any gallery: it does not see it.
+10. Leave Liquid Vault (home button) and open it again › Files › **Locked**: it asks again (it locked itself).
+11. **Locked** tab › the picture › **Open with…** › your gallery: it opens (only that app got it).
+
+### An app and the Locked folder
+
+12. Home › **Access rules** › **Personal apps** › Gmail (or any app with *Attach file*) › at the bottom, "The Locked
+    folder, through Liquid Vault": **Read**. Gmail › Attach file › picker menu (☰): a **Liquid Vault** place says
+    "Locked folder"; the picture is in it and attaches. Set it back to **None**: the place is gone.
+
+### Rename, new folder, delete
+
+13. **Vault** tab › **New folder** › type "Test" › **Create**: it is in the list. Long-press "Test" (tapping a folder
+    opens it) › **Rename** › "Test 2" › **Rename**. Long-press it again › **Delete** › type **DELETE** › **Delete**:
+    it is gone.
+14. Tap any file › **Rename** › a new name › **Rename**.
+
+### Raw paths (Shevery running)
+
+15. **Raw** tab: the path field shows /storage/emulated/0/Android/data with the apps' folders under it. Open one, long-
+    press a file › **Copy to…** › **Personal** › Download › **Copy here**: it is in your Download.
+
+### Report
+
+16. Home › More › **Diagnostics** › **Copy report**, and send it with the step numbers where you saw something else,
+    and in a few words what still feels hard.
+
+## Phase 2 — Access rules (release 0.3.0)
+
+About 30 minutes. Keep your Vault as it is. Each step says what to tap and what you should see; if something looks
+different, note the step number and what you saw.
+
+Words used below: **the picker** = Android's "choose a file" screen that apps open (for example Gmail's *Attach
+file*); its menu (☰ at the top left) lists places such as *Downloads*, *Images* and now **Liquid Vault**. **A rule**
+= what one app may reach: its own files on its side, and the other side's files through Liquid Vault.
+
+### Install
+
+1. Install 0.3.0 over 0.2.0 (the APK from the release page):
+
+   ```fish
+   adb install -r ~/Downloads/LiquidVault-0.3.0-build*.apk
+   ```
+
+2. Open **Liquid Vault**. On Home, under **Apps**, there is a new row **Access rules** ("none yet").
+
+### Step 12 of 0.2.0 again (the fix)
+
+3. Open Shevery and stop it. In Liquid Vault: Home › **Personal apps** › an app you downloaded that is not in the Vault
+   (for example the same PDF app as last time) › **Copy into the Vault**. Android asks in the Vault "Do you want to
+   install this app?": **Install**. A small card says **Done**; the app is in the **Vault** tab. Start Shevery again.
+
+### Let Liquid Vault read your personal files (once)
+
+4. Home › **Access rules**. The **Vault apps** tab shows a card "Vault apps cannot see your personal files yet". Tap
+   **Open Android's setting**, switch on "Allow access to manage all files" for Liquid Vault, and come back: the card
+   is gone. (With Shevery running, **With the shell** does the same.)
+
+### A personal app reaching the Vault's files
+
+5. **Access rules** › **Personal apps** tab › **Gmail** (or any app with an *Attach* or *Open file* button). Under
+   "Vault files, through Liquid Vault" tap **Folders** › **Add a folder** › *Documents* › *Liquid Vault test* ›
+   **Choose this folder**. The page says "Vault files: 1 folder, read-only".
+6. Open Gmail › write a new email › **Attach file**. In the picker's menu choose **Liquid Vault** (under it:
+   "Vault files"). You see the folder *Documents › Liquid Vault test*: open it and tap **hello.txt**. Expected: it is
+   attached.
+7. Back in Liquid Vault: the same page › **None**. In Gmail, attach again the same way: the picker still shows the
+   test folder (it always does, for this test), but tapping hello.txt fails (Gmail says it could not attach it). That
+   is the refusal: Liquid Vault said no to Gmail.
+8. Liquid Vault › Access rules › **Access log** › **Refused**: a line "com.google.android.gm" with "REFUSED —
+   com.google.android.gm has no access to the vault files". In **All** you also see step 6's "Allowed" lines.
+
+### A Vault app reaching your personal files
+
+9. **Access rules** › **Vault apps** tab › **LocalSend** (or another Vault app with a *Send file* / *Open file*
+   button). Under "Personal files, through Liquid Vault" tap **Folders** › **Add a folder** › *Download* ›
+   **Choose this folder**.
+10. Open LocalSend from the Work tab › **Send** › **File**. In the picker's menu choose **Liquid Vault** (under it:
+    "Personal files"): you see *Download* with your personal downloads. Pick a file: LocalSend takes it. Expected: the
+    Vault app read your personal file, and only from Download (other personal folders are not there).
+11. Optional (an app that saves files): with **Can change files** on for that Vault app, saving into Liquid Vault ›
+    Download works; with it off, Android says it could not save. Turn **Can change files** off again.
+
+### An app's own files
+
+12. **Access rules** › **Vault apps** › **Aves** › "Its own files, in the Vault": **None**. Open Aves in the Vault:
+    it shows no photos. Then **Media**: your Vault photos are back. Then **Android** (Liquid Vault hands it back).
+13. With Shevery running: **Access rules** › **Personal apps** › an app that can ask for "All files access" (a file
+    manager, for example) › "Its own files": **All**. In Android's Settings › Apps › Special app access › All files
+    access, that app is now allowed. Then **Android** again: the switch there goes off and is yours to set again.
+
+### Presets, backup, restore
+
+14. **Access rules** › **Vault apps** › any app › Presets: **Photos across**. The page says "Own side: Photos and
+    media · Personal files: 2 folders, read-only" (DCIM and Pictures). Then **Android decides**: the app's rule is
+    gone ("No rule" in the list).
+15. **Access rules** › **Back up the rules** › save the file (for example in Download). Change any rule. Then
+    **Restore rules from a backup** › choose the file › type **REPLACE** › **Replace**: the rules are as you saved
+    them.
+
+### Report
+
+16. Home › More › **Diagnostics** › **Copy report**, and send it with the step numbers where you saw something else,
+    and in a few words what still feels hard. (Diagnostics B1 now says SKIPPED: it is retired.)
 
 ## Phase 1 — The Vault's core (release 0.2.0)
 

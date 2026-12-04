@@ -33,7 +33,8 @@ object VaultControl {
 
     private suspend fun call(method: String, arg: String? = null, extras: Bundle? = null): Bundle? = withContext(Dispatchers.IO) {
         if (!Channel.ready()) error("the channel to the Vault copy is not set up (Diagnostics › L0)")
-        Channel.call(method, arg, extras)
+        // Right after Resume the Vault copy takes a moment to start: wait for it instead of failing (D88).
+        Channel.callWhenStarted(method, arg, extras)
     }
 
     private fun Bundle?.outcome(): Outcome =
@@ -78,6 +79,16 @@ object VaultControl {
 
     suspend fun lockNow(): Outcome = ask("vaultLockNow")
 
+    /** Phase 2: a Vault app's own files, set by the Vault copy as the owner (D57). */
+    suspend fun ownFiles(pkg: String, own: dev.liquid.vault.core.common.OwnFiles): Outcome =
+        ask("vaultOwnFiles", own.name, Bundle().apply { putString("pkg", pkg) })
+
+    /** The Vault side's storage as the Vault copy serves it: whether it may read all of it. */
+    suspend fun storeInfo(): Boolean? = attempt { call("storeInfo")?.getBoolean("allFiles") }.getOrNull()
+
+    /** The Vault copy's access log (Vault apps reaching personal files), newest last, as JSON lines. */
+    suspend fun accessLog(): List<String> = attempt { call("accessLog")?.getStringArrayList("lines")?.toList() }.getOrNull() ?: emptyList()
+
     suspend fun setIconVisible(visible: Boolean): Outcome = ask("vaultIcon", if (visible) "on" else "off")
 
     data class State(val shellBlocked: Boolean, val iconVisible: Boolean, val setupVersion: Int)
@@ -97,7 +108,7 @@ object VaultControl {
      * Opens a screen in the Vault copy (D43): it asks the Vault copy for a one-time token through the channel, then
      * sends the request through the owner's cross-profile filter. [what] is one of VaultActionActivity's DO_ values.
      */
-    suspend fun openInVault(activity: Activity, what: String, pkg: String? = null, label: String? = null, screen: String? = null): Outcome {
+    suspend fun openInVault(activity: Activity, what: String, pkg: String? = null, label: String? = null, screen: String? = null, apks: List<String>? = null): Outcome {
         val token = attempt { call("vaultToken")?.getString("token") }.getOrElse { return Outcome(false, it.message ?: it.asEvidence()) }
             ?: return Outcome(false, "the Vault copy gave no token")
         val intent = Intent(VaultActionActivity.ACTION).addCategory(Intent.CATEGORY_DEFAULT)
@@ -106,6 +117,7 @@ object VaultControl {
             .putExtra(VaultActionActivity.EXTRA_PKG, pkg)
             .putExtra(VaultActionActivity.EXTRA_LABEL, label)
             .putExtra(VaultActionActivity.EXTRA_SCREEN, screen)
+            .putExtra(VaultActionActivity.EXTRA_APKS, apks?.toTypedArray())
         return withContext(Dispatchers.Main) {
             try {
                 activity.startActivity(intent)

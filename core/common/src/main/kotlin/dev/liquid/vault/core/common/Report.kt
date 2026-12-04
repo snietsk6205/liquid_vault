@@ -66,6 +66,28 @@ object Report {
         "${time(e.atMillis)} [${e.via}] ${e.callerPackage ?: "?"} (user ${e.callerUser}) ${e.action} ${e.document}: $verdict — ${e.reason}"
     }
 
+    /**
+     * The access log for a report: how many calls each app made (allowed, refused), then the latest refusals and the
+     * latest calls. One app reading a folder makes many lines, which hid everything else (0.3.0 on the phone).
+     */
+    fun accessSummary(entries: List<AccessEntry>, latest: Int = 12): List<String> = buildList {
+        if (entries.isEmpty()) {
+            add("no app has used the bridge yet")
+            return@buildList
+        }
+        add("${entries.size} calls since ${time(entries.first().atMillis)}: ${entries.count { it.allowed }} allowed, ${entries.count { !it.allowed }} refused")
+        entries.groupBy { it.callerPackage ?: "?" }.entries.sortedByDescending { it.value.size }.forEach { (pkg, list) ->
+            add("  $pkg: ${list.count { it.allowed }} allowed, ${list.count { !it.allowed }} refused, last ${time(list.last().atMillis)}")
+        }
+        val refused = entries.filter { !it.allowed }
+        if (refused.isNotEmpty()) {
+            add("latest refused:")
+            accessLines(refused.takeLast(latest)).forEach { add("  $it") }
+        }
+        add("latest calls:")
+        accessLines(entries.takeLast(latest)).forEach { add("  $it") }
+    }
+
     fun render(
         title: String,
         facts: List<Pair<String, String>>,

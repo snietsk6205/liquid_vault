@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -60,12 +60,9 @@ import dev.liquid.vault.core.common.AppRecord
 import dev.liquid.vault.core.common.AppRow
 import dev.liquid.vault.core.common.Place
 import dev.liquid.vault.core.common.ShellAction
-import dev.liquid.vault.core.designsystem.KitScaffold
 import dev.liquid.vault.core.designsystem.KitScreenInfo
-import dev.liquid.vault.core.designsystem.KitSegments
 import dev.liquid.vault.core.designsystem.LauncherIcons
 import dev.liquid.vault.core.designsystem.LocalKitScreen
-import dev.liquid.vault.core.designsystem.kitLoneCard
 import dev.liquid.vault.diag.Host
 import dev.liquid.vault.shell.Shell
 import kotlinx.coroutines.Dispatchers
@@ -73,8 +70,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Both sides' apps (Phase 1): a tab each, a search field, and a sheet of actions per app. Vault apps are changed by the
- * Vault's owner through the channel; personal apps by the shell (waiting in the queue while it is off).
+ * Both sides' apps (Phase 1), under the pills since 0.6.0 (D87): the search in the top pill, the two sides in the bottom
+ * pill under your thumb, and a sheet of actions per app. Vault apps are changed by the Vault's owner through the
+ * channel; personal apps by the shell (waiting in the queue while it is off).
  */
 @Composable
 fun AppsScreen(host: Host, start: Place, tick: Int, onBack: () -> Unit) {
@@ -92,32 +90,39 @@ fun AppsScreen(host: Host, start: Place, tick: Int, onBack: () -> Unit) {
         } ?: emptyList()
     }
     val rows = remember(place, query, personal, vault) { AppLists.rows(place, personal.orEmpty(), vault.orEmpty(), query) }
-    val accent = if (place == Place.VAULT) VaultPurple else PersonalBlue
+    val vaultHue = vaultColor()
+    val personalHue = personalColor()
+    val accent = if (place == Place.VAULT) vaultHue else personalHue
+
+    Pills(
+        PillSpec(
+            topKey = "apps",
+            top = { SearchTop(query, "Search by name", onQuery = { query = it }, onBack = onBack) },
+            bottomKey = "apps-sides",
+            bottom = {
+                PillTabs(
+                    listOf(
+                        PillTab("vault", LauncherIcons.Work, "Vault", vaultHue, vault?.takeIf { !vaultPaused }?.size?.toString(), "Vault apps"),
+                        PillTab("personal", LauncherIcons.Apps, "Personal", personalHue, personal?.size?.toString(), "Personal apps"),
+                    ),
+                    current = if (place == Place.VAULT) "vault" else "personal",
+                ) { place = if (it == "vault") Place.VAULT else Place.PERSONAL }
+            },
+        ),
+    )
 
     CompositionLocalProvider(LocalKitScreen provides KitScreenInfo(accent = accent, icon = if (place == Place.VAULT) LauncherIcons.Work else LauncherIcons.Apps)) {
-        KitScaffold(title = "Apps", onBack = onBack, scroll = false) {
-            KitSegments(
-                labels = listOf("Vault${vault?.let { " (${it.size})" } ?: ""}", "Personal${personal?.let { " (${it.size})" } ?: ""}"),
-                selected = if (place == Place.VAULT) 0 else 1,
-            ) { place = if (it == 0) Place.VAULT else Place.PERSONAL }
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                placeholder = { Text("Search by name") },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            )
+        PillSurface {
             val loading = (if (place == Place.VAULT) vault else personal) == null
-            when {
-                place == Place.VAULT && vaultPaused -> Note("The Vault is paused: resume it on the Home screen to see and change its apps.")
-                place == Place.VAULT && vaultProblem != null -> Note(vaultProblem!!)
-                loading && place == Place.VAULT -> Note("Asking the Vault…")
-                loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                rows.isEmpty() -> Note(if (query.isBlank()) "No apps here." else "No app matches \"$query\".")
-            }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                items(rows, key = { "${it.app.place}:${it.app.pkg}" }) { row -> AppRowItem(row) { chosen = row } }
-                item { Spacer(Modifier.height(24.dp)) }
+            LazyColumn(Modifier.fillMaxSize().fadeUnderPills(), contentPadding = pillPadding()) {
+                when {
+                    place == Place.VAULT && vaultPaused -> item { Note("The Vault is paused: resume it on the Home screen to see and change its apps.") }
+                    place == Place.VAULT && vaultProblem != null -> item { Note(vaultProblem ?: "") }
+                    loading && place == Place.VAULT -> item { Note("Asking the Vault…") }
+                    loading -> item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+                    rows.isEmpty() -> item { Note(if (query.isBlank()) "No apps here." else "No app matches \"$query\".") }
+                }
+                itemsIndexed(rows, key = { _, it -> "${it.app.place}:${it.app.pkg}" }) { i, row -> AppRowItem(row, i, rows.size) { chosen = row } }
             }
         }
     }
@@ -132,12 +137,12 @@ fun AppsScreen(host: Host, start: Place, tick: Int, onBack: () -> Unit) {
 }
 
 @Composable
-private fun Note(text: String) {
+internal fun Note(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp))
 }
 
 @Composable
-private fun AppIcon(app: AppRecord, size: androidx.compose.ui.unit.Dp) {
+internal fun AppIcon(app: AppRecord, size: androidx.compose.ui.unit.Dp) {
     val context = LocalContext.current
     val px = with(LocalDensity.current) { size.roundToPx() }
     val icon by produceState<ImageBitmap?>(null, app.pkg, app.place) { value = AppIcons.get(context, app, px) }
@@ -148,10 +153,10 @@ private fun AppIcon(app: AppRecord, size: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
-private fun AppRowItem(row: AppRow, onClick: () -> Unit) {
+private fun AppRowItem(row: AppRow, index: Int, count: Int, onClick: () -> Unit) {
     val dim = row.app.frozen || row.app.suspended
     Row(
-        Modifier.fillMaxWidth().kitLoneCard().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.groupRow(index, count).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.alpha(if (dim) 0.45f else 1f)) { AppIcon(row.app, 40.dp) }

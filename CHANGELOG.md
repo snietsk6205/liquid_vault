@@ -2,6 +2,121 @@
 
 All notable changes to Liquid Vault, newest first. Each version's section is also its release notes on GitHub.
 
+## 0.6.0 — 2026-12-04
+
+*The pills: a small pill at the top, a floating pill under your thumb, and menus that open where you hold.*
+
+### Added
+- **Home's bottom pill is yours**: hold it, and its buttons wiggle; drag one along to move it, tap its − to take it
+  off, or add one from the tray: **Files, Apps, Pause or resume, Lock now, My apps, Rules, VPN, Settings, Checks**
+  (two to five). Names under the buttons on or off, and the pill wide, or narrow on the left or the right for one
+  hand. **Done** ends it.
+- **The top pills show what you choose**: hold Home's top pill to show or hide whether the Vault is running, its
+  lock, the shell and how many Vault apps it has; hold Files' top pill for how many items and the free space.
+- **Settings › Pills**: Home's buttons and what the top pills show, in one page.
+- **Files**: the **+** beside the bottom pill makes a **New folder** or **Imports files** (Android's picker) into the
+  folder you are in; **⋯** has the order, Show hidden files, Select all, New folder and Read it again; tap where you
+  are in the top pill to jump to a folder above; **pull down** to read the folder again.
+
+### Changed
+- **Home**: the big "Liquid Vault" heading is gone. A small pill at the top says whether the Vault is running,
+  whether it is locked and whether the shell is connected, with the **gear** (Settings) beside it; the buttons float
+  in a pill under your thumb. Whatever you take off the pill stays on Home: Files as a row, Pause and Lock now on the
+  Vault's card.
+- **Files**: the top is one small pill: Back, where you are, how many items. **Personal, Vault, Locked and Raw** are
+  icons in the bottom pill, the one you are in with its name. **Tapping a file opens it** in its usual app (hold it
+  and choose Open with… for another app).
+- **Holding a file or folder** lifts it and opens its menu right where you hold: Open with…, Share, Copy to…,
+  Move to…, Rename, Select and Delete. While you select, the top pill counts and the bottom pill has Copy, Move,
+  Share, Rename and Delete.
+- **Apps** and **Access rules**: the search is the top pill; the bottom pill switches between the Vault's apps and
+  yours, with how many each side has.
+- Lists scroll under the pills and fade out at their edges; the pills float.
+- Diagnostics › Smoothness: each line also says which glass and background were on.
+
+### Fixed
+- Right after **Resume**, Liquid Vault no longer logs "could not list the Vault's apps: … Unknown authority": it
+  waits a few seconds for the Vault to be fully back.
+
+## 0.5.0 — 2026-12-04
+
+*Phase 4: the design. Liquid Vault looks and moves like Liquid Launcher, and every option is in one Settings.*
+
+### Added
+- **Settings, rebuilt** (Home › More › Settings): five pages on coloured tiles, **Look**, **Motion and feel**,
+  **Files**, **Vault and shell** and **Backup**. A dot marks what you changed, with **Reset** beside it;
+  **Recently changed** is at the top; the **search** floats in glass at the bottom and forgives a typo.
+- **Look**, with a live preview: **Background**, your wallpaper's colours (they follow your wallpaper), a picture of
+  yours (blurred and dimmed as you like) or plain; **Glass**, Liquid (bends and blurs), Frosted or Tinted;
+  **Light or dark**, like the phone, light or dark; **A colour per side**, the Vault purple and your side blue.
+- **Motion and feel**: **Feel** (Calm, Liquid, Lively), **Speed** and **Haptics**, with a drop to try them on.
+- **Files** options: **Show hidden files**, **Order** (name, newest first, largest first), and when **the Locked
+  folder locks** (when you leave, or 1 or 5 minutes after).
+- **Backup**: your settings and access rules in one file; **Restore** (you type REPLACE first); **Copy the settings
+  as text**. Rules backups from 0.3.0 and 0.4.0 restore here too. **Reset every setting** (you type RESET first).
+- **Diagnostics › Smoothness**: the frame meter's lines, per screen: frames drawn, late frames and where the time
+  went.
+
+### Changed
+- **Home is thumb-first**: what the Vault and the shell are doing at the top, the places in the middle, and a glass
+  bar at the bottom with **Files**, **Apps**, **Pause/Resume** and **Lock now**. The buttons squash under your finger.
+- Every screen sits on Liquid Vault's own background, a little see-through over it. Pages slide in with their tile
+  flying into the heading, and rows arrive one after another.
+- **Files** hides names that start with a dot unless you turn on Show hidden files; what you can do with a selection
+  is in a glass bar at the bottom.
+- The boot options are in Settings › Vault and shell now; what you set in 0.2.0 is kept.
+- Choice buttons with a long name (Wallpaper colours, 5 minutes after) take the room they need instead of being cut
+  off on a narrow phone.
+
+## 0.4.0 — 2026-12-04
+
+*Phase 3: the file manager and the Locked folder.*
+
+### Added
+- **Files** (Home › Files): your personal files, the Vault's, the **Locked folder** and **Raw** paths, in one place.
+  Tap a folder to open it, a file for what you can do with it; a long press selects several.
+  - **Open with…** and **Share**: only the app you pick gets the file (a link that lasts a day).
+  - **Copy to…** and **Move to…** any folder of any of the four places. It keeps going if you leave the app (a
+    notification shows how far it is and has **Cancel**). Nothing is overwritten: a taken name becomes "name (1)";
+    a moved file leaves its old place only once its copy is complete.
+  - **New folder**, **Rename**, **Delete** (you type DELETE first; nothing goes to a bin).
+- **The Locked folder**: a folder no other app can see, not even one with All files access. It opens after your
+  fingerprint, face or phone PIN, and locks again when you leave Liquid Vault.
+- **Raw** (with Shevery running): folders no app may reach, such as Android/data. Type a path, list it, copy files in
+  and out.
+- **Access rules › The Locked folder**: give an app access to it (read-only, or able to change it); it then sees a
+  "Liquid Vault · Locked folder" place in its file picker. No app has it unless you give it.
+
+### Changed
+- The report's access log is summed up per app, and allowed bridge calls no longer fill the debug log (a file
+  manager reading a folder pushed everything else out of 0.3.0's report).
+
+## 0.3.0 — 2026-11-27
+
+*Phase 2: access rules. You decide, app by app and side by side, which files each app may reach.*
+
+### Added
+- **Access rules** (Home › Access rules). For each app, on each side:
+  - **its own files** on its side: *Android decides*, *No files*, *Photos and media* or *All files* (in the Vault set
+    by Liquid Vault as the Vault's owner; on the personal side through the shell, waiting for it when it is off). The
+    page says what the app asks for; Android gives *All files* only to apps that ask for it;
+  - **the other side's files**: *None*, *Folders* you choose, or *All*, read-only or **Can change files**. Apps reach
+    them only through the **Liquid Vault** place of the file picker: personal apps see *Vault files*, Vault apps see
+    *Personal files*, each just what its rule allows.
+  - **Presets** in one tap: No files, Media only, Photos across, File manager, Android decides.
+- **Access log**: every use of the bridge, allowed or refused, from both sides, with a *Refused* filter.
+- **Back up** the rules to a file and **restore** them (you type REPLACE first).
+
+### Fixed
+- **Copying an app you downloaded into the Vault without the shell** (0.2.0, step 12: "Package … not found for user 0").
+- The report's debug log keeps what happened before a restart, and errors stand out with "!".
+
+### Changed
+- The file picker's Work tab is closed for good: it showed personal apps every Vault file, past any rule. Diagnostics
+  B1 (bridge A) is retired.
+- The Vault's setup goes to version 3 by itself when the Vault copy starts (the Work tab closed; Liquid Vault may read
+  the Vault's files, to share them through the bridge).
+
 ## 0.2.0 — 2026-11-26
 
 *Phase 1: the Vault's core. Liquid Vault opens on a real Home screen; Diagnostics moved under More.*

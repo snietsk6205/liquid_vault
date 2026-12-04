@@ -5,10 +5,16 @@ normal apps cannot see — and gives full control over both sides: access rules 
 clone / freeze / hide / pause apps, per-side VPN, later a file manager and integration with Liquid Launcher. Built for
 one phone (HONOR 90 Lite, MagicOS, no root) to replace Insular.
 
-**Status: Phase 1 (Vault core, release 0.2.0).** Liquid Vault opens on Home: the Vault (pause, resume, its own lock),
-the apps of both sides (copy into the Vault, freeze, suspend, remove), VPN for the Vault, the shell's state and the
-actions waiting for it. Diagnostics, Phase 0's proof checks, is under More. See `docs/PLAN.md` for the phases and
-`TESTING.md` for the steps on the phone.
+**Status: Phase 4 (design, release 0.6.0).** Liquid Vault opens on a thumb-first Home: a small pill at the top says
+what the Vault and the shell are doing, and a pill floating at the bottom holds the buttons you choose (Files, Apps,
+Pause/Resume and Lock now at first; hold it to rearrange them). It manages the
+Vault (pause, resume, its own lock), the apps of both sides (copy into the Vault, freeze, suspend, remove), the access
+rules (for each app, its own files and how far it reaches into the other side's files and the Locked folder, through
+the "Liquid Vault" places of the file picker), and Files (your files, the Vault's, the Locked folder behind your
+fingerprint, raw paths; the places in the bottom pill, menus where you hold). Settings: the look (your wallpaper's
+colours, a picture or plain; glass; a colour per side), the pills, motion and feel, Files, boot options, and a
+one-file backup.
+See `docs/PLAN.md` for the phases and `TESTING.md` for the steps on the phone.
 
 | Read | For |
 |---|---|

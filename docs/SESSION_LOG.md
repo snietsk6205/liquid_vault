@@ -124,3 +124,122 @@ vault apps seems hard; in the future phases do you plan on making it better?"
 Q6 (what "hide" means).
 
 **Exact next step**: Med tests 0.2.0 (`TESTING.md` § Phase 1) and sends the report. Then Phase 2 (access rules).
+
+### Session 3 — 2026-11-27 · Phase 1 report, then Phase 2 (release 0.3.0)
+
+**Asked**: Med sent the 0.2.0 phone report (both copies): "all of them worked except for 12 … it showed an error"
+(screenshot: "Not done: could not start the copy: NameNotFoundException: Package com.chethan616.clearpdf not found for
+user 0"), and "continue". Med had merged the branch into main (PR #3) after 0.2.0.
+
+| # | Point | State | What |
+|---|---|---|---|
+| 1 | Phase 1 gate | Passed | Every step but 12 (D61). |
+| 2 | Step 12 | Fixed | The Vault copy cannot look up an app that is only on the personal side (AOSP: system apps only; LauncherApps refuses profiles). The personal copy now names the APK files (D55). Emulator: a downloaded test app copied without the shell, Install tapped, installed (run 20). |
+| 3 | Reports | Better | The debug log survives restarts and marks errors "!" (D56): the 0.2.0 report had lost step 12's error. |
+| 4 | CI | Note | Run 19 was held by GitHub ("action required", no jobs) when a push changed the workflow file; the workflow stays as on main and the test app is built with the SDK's tools instead (D60). The force push to restart the branch from main was refused by the session's safety check, so work continues on top of the merged history (a pull request still shows only the new commits). |
+| 5 | Phase 2 | Built | Rules (own files; the other side's files: none / folders / all, read-only or read-write; presets), the bridge both ways, access log, backup and restore (D57–D60). Locked folder moved to Phase 3 (D62). |
+| 6 | Phase 2 emulator test | Passed (run 23) | A test app with code lists, reads and writes through lent folders both ways, refused without a rule, outside its folders and when read-only; both logs; own files for a Vault app (owner: All files and the photo permission) and a personal app (shell); the two new screens open. Run 21 had found two things: the test passed values with spaces unquoted (fixed in the test), and Android gives All files only to apps that ask for it (Liquid Vault now sets it only for those and says so, D57). |
+| 7 | Release 0.3.0 | Release commit | One release this session. |
+
+**Known limits**
+- On the personal side, Liquid Vault needs "All files access" once (Android's setting or the shell) before Vault apps can
+  reach personal files.
+- The picker shows what at least one app of its side may reach (Android does not say which app opened it); the app is
+  checked when it opens what was picked. The Vault's test folder stays visible in the personal picker for B2/B3.
+- Saving through the picker (ACTION_CREATE_DOCUMENT) creates the empty file before the app writes into it; if the app
+  may not write there, an empty file can stay.
+
+**Questions for Med**: Q6 (what "hide" means) is still open; Q5 stays moot while the Vault has no "no debugging
+features".
+
+**Exact next step**: Med tests 0.3.0 (`TESTING.md` § Phase 2) and sends the report. Then Phase 3 (file manager).
+
+### Session 4 — 2026-12-04 · Phase 2 report, then Phase 3 (release 0.4.0)
+
+**Asked**: Med sent the 0.3.0 report (both copies, a week of use) and wrote: "is everything good, if so ask me
+questions then continue". Answers: Phase 2 steps "if I remember correctly they all worked"; file manager "what you
+recommend" (lean, own code); Locked folder behind fingerprint or PIN; hide = Freeze.
+
+| # | Point | State | What |
+|---|---|---|---|
+| 1 | Phase 2 gate | Passed | D63: real use in the report (Material Files in the Vault reading personal files, Liquid Launcher reading a Vault folder); no refusal on the phone, checked on the emulator. |
+| 2 | Report | Better | Allowed bridge calls no longer fill the debug log; the access log is summed up per app (D67). |
+| 3 | Questions | Closed | Q6 (D66); file manager approach (D64); Locked folder lock (D65). |
+| 4 | Phase 3 | Built | Files (Personal, Vault, Locked, Raw), transfers with progress and Cancel, the Locked folder and its access rule, open with and share (D64–D71). 67 JVM unit tests. |
+| 5 | Phase 3 emulator test | Passed (run 25) | Folder copy into the Vault, no overwrite, move into the Locked folder, an app refused and then allowed the Locked folder by its rule, a shared file, raw Android/data listed and copied out by the shell. The release run checks again, with the Personal tab fix (it always showed the All files card) and a check that Files lists your folders. |
+| 6 | Release 0.4.0 | Release commit | One release this session. |
+| 7 | GitHub tools | Note | The GitHub MCP tools were retired for this session; CI is read with `gh api`. |
+
+**Known limits**
+- Biometric unlocking cannot be tested on the emulator (no fingerprint, no lock screen there); the Locked folder's
+  files and its bridge rule are.
+- Raw paths need Shevery, and Liquid Vault's All files access on the personal side (the staging folder).
+- No archives or network shares in Files: the Material Files app does those, through the bridge.
+
+**Exact next step**: Med tests 0.4.0 (`TESTING.md` § Phase 3) and sends the report. Then Phase 4 (design).
+
+### Session 4, continued — 2026-12-04 · Phase 3 report, then Phase 4 (release 0.5.0)
+
+**Asked**: "ok i tested and everything seems fine, read the report and if everything is fine continue and tell me
+in what phase are we, are we almost complete, are we good to go to phase 4 the design". Answers to the design
+questions: background **wallpaper colours** (picture and plain in Settings with a live preview), **a colour per
+side**, **thumb-first Home**.
+
+| # | Point | State | What |
+|---|---|---|---|
+| 1 | Phase 3 gate | Passed | D81. Four of six phases done (0–3); Phase 4 built; Phase 5 (launcher integration) is last. |
+| 2 | Settings | Built | One registry (D72): five pages, search with typo forgiveness, changed dots, Reset, Recently changed, Reset every setting (typed RESET), one-file backup (typed REPLACE, D76). The 0.2.0 boot options keep their keys. |
+| 3 | Look | Built | The app's own background (D73), glass on Home's bar, the settings search and the Files bar (D74), a colour per side and Light or dark (D75), live preview on the Look page. |
+| 4 | Motion and Home | Built | Feel, Speed, Haptics drive the kit (D78); thumb-first Home (D77); squishy buttons, staggered rows, tiles flying into headings. |
+| 5 | Files | Built | Hidden files, order, when the Locked folder locks; selection actions in a glass bar (D79). |
+| 6 | Smoothness | Built | Frame meter lines in Diagnostics and the report (D80); the emulator test checks still screens draw nothing and takes screenshots of each new screen. |
+| 7 | Tests | 75 JVM unit tests | Settings registry, search, export/import, backup format, file order. Emulator runs 27 and 28 passed every Phase 4 check (a still Home and Motion page draw no frames). |
+| 8 | Before release | Fixed | The emulator's screenshots showed "Wallpaper colours" filling its segment (Med's phone is narrower) and the glass bar vanishing on the plain background: choice buttons now widen to their labels and tinted glass has an edge (D82). The test also draws Settings at Med's width (360 dp). |
+| 9 | Release 0.5.0 | Released | The second release of this session: https://github.com/snietsk6205/liquid_vault/releases/tag/v0.5.0 |
+
+**Known limits**
+- The Vault copy keeps its own settings: its few screens (rarely opened) use the default look.
+- Glass bends Liquid Vault's own background, not the cards scrolling under a floating bar (a floating bar hides what
+  is under it); smoothness is judged on the phone only (the emulator draws in software).
+- The ticks follow Android's own touch-vibration setting: off there, no tick here.
+
+**Exact next step**: Med tests 0.5.0 (`TESTING.md` § Phase 4) and sends the report. Then Phase 5 (launcher
+integration), which needs changes in the launcher's repository: Med allows them in a session, or makes them himself.
+
+
+### Session 4, continued — 2026-12-04 · 0.5.0 report and design review, then the pills (release 0.6.0)
+
+**Asked**: Med's review of 0.5.0, with screenshots: "in the picture that has liquid vault at the top: i want that
+area to be replaced with something nice and consistent like a small top pill [reason is that it takes too much space
+and not good looking] the bottom pill is supposed to be floating and nicer looking, and i want to be able to change
+the placement the buttons"; "the files is not good, all of that at the top is wasted space … the personal vault
+locked and raw should be at the bottom … [you don't have to type them just give them logos] so they should be linked,
+also the popup when i hold should be better and around the area i clicked not at the bottom"; "i don't want you to
+change anything in the code until we agree on a nicer design". After the mockup: "ok good, continue, do what you
+recommend, i agree on the design you gave me, i'll merge after you release this version."
+
+| # | Point | State | What |
+|---|---|---|---|
+| 1 | 0.5.0 on the phone | Passed | D89: no crash, nothing new failing; 2.4 % of 22 042 frames late; about 15 ms of GPU work a frame on every screen. |
+| 2 | Design | Agreed | A clickable mockup at Med's width (https://claude.ai/artifact/D6kbTqvVfPVXve6jFhShVY), then Med's four answers, all as recommended: Settings keep their headings; tapping a file opens it; the places as icons with the current one named; the same pills on Apps. |
+| 3 | Pills | Built | D83: one top pill and one bottom pill drawn over the pages, each screen handing over what they show; lists fade under them (strip masks, no live blur). |
+| 4 | Home | Built | D84: the status pill (running or paused, lock, shell, optionally the number of apps) and the gear; the bottom pill holds 2–5 buttons you choose, named or not, wide, left or right; hold it to rearrange; Settings › Pills. Whatever is not in the pill stays on Home. |
+| 5 | Files | Built | D85, D86: the top pill (Back, where you are with a menu of the folders above, count and free space, ⋯), the places in the bottom pill, + (New folder, Import files), tap opens, the menu where you hold with the row lifted, selection in the pills, pull to refresh. |
+| 6 | Apps and Access rules | Built | D87: search at the top, the two sides at the bottom with their numbers; the rule editor keeps its heading. |
+| 7 | Resume glitch | Fixed | D88: calls to the Vault copy wait up to 8 s for its channel right after Resume. |
+| 8 | Smoothness | Next report | The frame lines now name the glass and the background (D89); `TESTING.md` step 23 compares them. The cause of the 15 ms is not found yet. |
+| 9 | Tests | 76 JVM unit tests; emulator | The emulator test now checks Home's pills (top pill options, rearranging, adding a button), Files (the menu where you hold, selecting, the Locked place), Apps' pills, Settings › Pills, and Home and Files at Med's width (360 dp). Run 47366962570 passed every check but one, which expected "Lock now" where the emulator's Vault (no lock of its own) rightly says "Lock"; the check is fixed, and a wait for a Settings row that "Recently changed" pushes off screen (20 s lost) now waits for what the check reads. Its screenshots showed the − of a button too far from its icon (moved onto the icon's edge) and the width option titled like its section (now "Wide, left or right"). The first release run (47369954041) then stopped before publishing: a "Liquid Vault isn't responding" dialog covered Android's Install screen in the Vault and the three screens after it, on an emulator so starved that its own system UI stopped responding a few minutes later; the trace was lost with the reboot. The test now dismisses such a dialog wherever it waits for a screen and keeps Android's ANR trace (why, and each main thread), as the CI notes say. |
+| 10 | Release 0.6.0 | Released | The third release of this session, which Med asked for: build 32 (run 47373388712, every check of both emulator parts passed, no "not responding" dialog), https://github.com/snietsk6205/liquid_vault/releases/tag/v0.6.0 |
+
+**Known limits**
+- The bottom pill sits wide, left or right; it cannot be dragged anywhere on the screen (it would cover the content;
+  order and side give the same comfort).
+- The pills bend Liquid Vault's own background, not the rows under them: the rows fade out instead (a live blur of
+  the list would cost GPU time on every scrolled frame).
+- The Vault copy's few screens (rarely opened) keep the old look.
+- Smoothness is judged on the phone only (the emulator draws in software).
+
+**Exact next step**: Med tests 0.6.0 (`TESTING.md` § 0.6.0), sends the report, and merges this branch into main
+(a pull request from `ccr-fb1692aa-5r879i`, "Create a merge commit"). Then the launcher's problems in their own
+session, and last Phase 5 (launcher integration), in a session with both repositories and Med's permission to change
+the launcher.

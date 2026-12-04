@@ -2,6 +2,29 @@
 
 All notable changes to Liquid Vault, newest first. Each version's section is also its release notes on GitHub.
 
+## 0.4.0 — 2026-12-04
+
+*Phase 3: the file manager and the Locked folder.*
+
+### Added
+- **Files** (Home › Files): your personal files, the Vault's, the **Locked folder** and **Raw** paths, in one place.
+  Tap a folder to open it, a file for what you can do with it; a long press selects several.
+  - **Open with…** and **Share**: only the app you pick gets the file (a link that lasts a day).
+  - **Copy to…** and **Move to…** any folder of any of the four places. It keeps going if you leave the app (a
+    notification shows how far it is and has **Cancel**). Nothing is overwritten: a taken name becomes "name (1)";
+    a moved file leaves its old place only once its copy is complete.
+  - **New folder**, **Rename**, **Delete** (you type DELETE first; nothing goes to a bin).
+- **The Locked folder**: a folder no other app can see, not even one with All files access. It opens after your
+  fingerprint, face or phone PIN, and locks again when you leave Liquid Vault.
+- **Raw** (with Shevery running): folders no app may reach, such as Android/data. Type a path, list it, copy files in
+  and out.
+- **Access rules › The Locked folder**: give an app access to it (read-only, or able to change it); it then sees a
+  "Liquid Vault · Locked folder" place in its file picker. No app has it unless you give it.
+
+### Changed
+- The report's access log is summed up per app, and allowed bridge calls no longer fill the debug log (a file
+  manager reading a folder pushed everything else out of 0.3.0's report).
+
 ## 0.3.0 — 2026-11-27
 
 *Phase 2: access rules. You decide, app by app and side by side, which files each app may reach.*

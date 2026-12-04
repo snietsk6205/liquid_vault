@@ -4,6 +4,72 @@ One section per phase gate. Do the steps in order; each says what you should see
 (fish shell) with the phone on USB (or wireless) debugging; everything else is taps. When you are done, send me the
 report (the last step of each section) and anything that surprised you (a screenshot helps).
 
+## Phase 3 — Files and the Locked folder (release 0.4.0)
+
+About 25 minutes. Keep your Vault as it is. Each step says what to tap and what you should see; if something looks
+different, note the step number and what you saw.
+
+### Install
+
+1. Install 0.4.0 over 0.3.0 (the APK from the release page):
+
+   ```fish
+   adb install -r ~/Downloads/LiquidVault-0.4.0-build*.apk
+   ```
+
+2. Open **Liquid Vault**. On Home, under **Apps**, there is a new row **Files**. Tap it: four tabs at the top,
+   **Personal**, **Vault**, **Locked**, **Raw**, and under them where you are ("Personal").
+
+### Moving around
+
+3. **Personal** tab: your phone's storage (Download, Pictures, Documents…). Tap **Download**: the path line says
+   "Personal › Download". The phone's back gesture goes up one folder; tapping "Personal" in the path line goes to
+   the top.
+4. **Vault** tab: the Vault's storage (the same folders the Work apps see).
+
+### Copy and move between the sides
+
+5. **Personal** tab › Download › long-press a small file (a picture or a PDF): it is ticked and a row of buttons
+   appears. Tap **Copy to…**: a window with the four places; choose **Vault**, open *Download*, tap **Copy here**.
+   A card at the top shows the progress, then "Copied 1 file … to Vault › Download"; Android's notification shade
+   shows it too while it runs.
+6. **Vault** tab › Download: the file is there. Copy the same file again the same way: the second one is called
+   "name (1).ext" (nothing is overwritten).
+7. **Vault** tab › Download › tap "name (1).ext" › **Move to…** › **Personal** › Download › **Move here**. It leaves
+   the Vault and appears in your Download.
+
+### The Locked folder
+
+8. **Locked** tab: a card "The Locked folder" › **Unlock**. Android asks for your fingerprint (or face, or your PIN).
+   After it, the folder is empty and works like the others.
+9. **Personal** tab › Download › tap a picture › **Move to…** › **Locked** › **Move here**. **Locked** tab: the
+   picture is there; open Android's Files app or any gallery: it does not see it.
+10. Leave Liquid Vault (home button) and open it again › Files › **Locked**: it asks again (it locked itself).
+11. **Locked** tab › the picture › **Open with…** › your gallery: it opens (only that app got it).
+
+### An app and the Locked folder
+
+12. Home › **Access rules** › **Personal apps** › Gmail (or any app with *Attach file*) › at the bottom, "The Locked
+    folder, through Liquid Vault": **Read**. Gmail › Attach file › picker menu (☰): a **Liquid Vault** place says
+    "Locked folder"; the picture is in it and attaches. Set it back to **None**: the place is gone.
+
+### Rename, new folder, delete
+
+13. **Vault** tab › **New folder** › type "Test" › **Create**: it is in the list. Long-press "Test" (tapping a folder
+    opens it) › **Rename** › "Test 2" › **Rename**. Long-press it again › **Delete** › type **DELETE** › **Delete**:
+    it is gone.
+14. Tap any file › **Rename** › a new name › **Rename**.
+
+### Raw paths (Shevery running)
+
+15. **Raw** tab: the path field shows /storage/emulated/0/Android/data with the apps' folders under it. Open one, long-
+    press a file › **Copy to…** › **Personal** › Download › **Copy here**: it is in your Download.
+
+### Report
+
+16. Home › More › **Diagnostics** › **Copy report**, and send it with the step numbers where you saw something else,
+    and in a few words what still feels hard.
+
 ## Phase 2 — Access rules (release 0.3.0)
 
 About 30 minutes. Keep your Vault as it is. Each step says what to tap and what you should see; if something looks

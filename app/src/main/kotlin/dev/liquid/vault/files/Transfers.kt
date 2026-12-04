@@ -173,8 +173,14 @@ class TransferService : Service() {
             running = true
             scope.launch {
                 val watch = launch {
+                    // Android drops a notification updated many times a second: at most every half second.
+                    var last = 0L
                     Transfers.progress.collect { p ->
-                        if (p != null && !p.finished) notify(notification(p.title, p))
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (p != null && !p.finished && now - last >= 500) {
+                            last = now
+                            notify(notification(p.title, p))
+                        }
                     }
                 }
                 while (true) {

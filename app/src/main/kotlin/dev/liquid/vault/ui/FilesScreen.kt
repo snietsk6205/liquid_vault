@@ -127,7 +127,7 @@ fun FilesScreen(host: Host, tick: Int, onBack: () -> Unit) {
     val vaultPaused = remember(tick, refresh) { VaultPower.paused() == true }
 
     val blocked: String? = when (side) {
-        FileSide.PERSONAL -> null.takeIf { personalAllFiles } ?: "needs-all-files"
+        FileSide.PERSONAL -> if (personalAllFiles) null else "needs-all-files"
         FileSide.VAULT -> "The Vault is paused: resume it on Home to see its files.".takeIf { vaultPaused }
         FileSide.LOCKED -> "locked".takeIf { !lockedOpen }
         FileSide.RAW -> "Raw paths go through the shell: start Shevery, then come back.".takeIf { !shellOk }
@@ -191,6 +191,7 @@ fun FilesScreen(host: Host, tick: Int, onBack: () -> Unit) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { sending = SendRequest(side, selected.toList(), move = false) }) { Text("Copy to…") }
                         Button(onClick = { sending = SendRequest(side, selected.toList(), move = true) }) { Text("Move to…") }
+                        if (selected.size == 1) OutlinedButton(onClick = { renaming = selected.first(); selected.clear() }) { Text("Rename") }
                         OutlinedButton(onClick = { context.say(Shares.share(host.activity, side, selected.toList())) }) { Text("Share") }
                         OutlinedButton(onClick = { deleting = selected.toList() }) { Text("Delete") }
                     }

@@ -10,8 +10,8 @@ what Med tests on the phone is in `TESTING.md`.*
 |---|---|
 | 0. Proof (Diagnostics) | **Done.** Phone tests of 0.1.0 and 0.1.1 (results: `DECISIONS.md` D25–D41). Still open, not blocking: B3 (refused app), D1/V2 (destroy, shell create: in Phase 1's test), the cause of "no debugging features" coming and going (D37). |
 | 1. Vault core | **Done.** Phone test of 0.2.0: every step passed but step 12, copying a downloaded app without the shell (D61), fixed in 0.3.0 (D55). Decisions D42–D54, questions Q5–Q6. |
-| 2. Access rules | **Built** (release 0.3.0): the rules screen (own files; the other side's files: none / folders / all, read-only or read-write; presets), the bridge both ways, the access log, backup and restore. **Gate:** Med's test (`TESTING.md` § Phase 2). Decisions D55–D62. |
-| 3. File manager | Not started |
+| 2. Access rules | **Done.** Phone test of 0.3.0 and a week of real use (D63). Decisions D55–D62. |
+| 3. File manager | **Built** (release 0.4.0): Files with Personal, Vault, Locked folder and Raw; copy and move between them; the Locked folder behind Android's own check; its own access rule. **Gate:** Med's test (`TESTING.md` § Phase 3). Decisions D63–D71. |
 | 4. Design | Not started (Phase 0 already uses the kit's settings look) |
 | 5. Launcher integration | Not started |
 
@@ -166,6 +166,12 @@ and B1 retired, D60). The Locked folder moves to Phase 3 (D62).
 
 Material Files' file-system core (GPL-3.0); Personal / Vault / Locked folder; copy and move across sides through the
 bridge; shell mode for raw paths. The Locked folder (brief decision 5, from Phase 2, D62).
+
+**Built in 0.4.0** (D63–D71), lean and in Liquid Vault's own code (Med: "what you recommend", D64): Files with four
+places (Personal, Vault through the channel, the Locked folder, Raw through the shell); open with and share through
+one-time links; new folder, rename, delete (typed DELETE); copy and move in a foreground service with progress and
+Cancel, never overwriting. The Locked folder opens after Android's fingerprint/face/PIN check and locks when the app
+leaves; apps reach it only with its own access rule, through a second "Liquid Vault" place in the picker.
 
 ## Phase 4 — Design
 

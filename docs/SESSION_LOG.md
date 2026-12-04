@@ -153,3 +153,27 @@ user 0"), and "continue". Med had merged the branch into main (PR #3) after 0.2.
 features".
 
 **Exact next step**: Med tests 0.3.0 (`TESTING.md` § Phase 2) and sends the report. Then Phase 3 (file manager).
+
+### Session 4 — 2026-12-04 · Phase 2 report, then Phase 3 (release 0.4.0)
+
+**Asked**: Med sent the 0.3.0 report (both copies, a week of use) and wrote: "is everything good, if so ask me
+questions then continue". Answers: Phase 2 steps "if I remember correctly they all worked"; file manager "what you
+recommend" (lean, own code); Locked folder behind fingerprint or PIN; hide = Freeze.
+
+| # | Point | State | What |
+|---|---|---|---|
+| 1 | Phase 2 gate | Passed | D63: real use in the report (Material Files in the Vault reading personal files, Liquid Launcher reading a Vault folder); no refusal on the phone, checked on the emulator. |
+| 2 | Report | Better | Allowed bridge calls no longer fill the debug log; the access log is summed up per app (D67). |
+| 3 | Questions | Closed | Q6 (D66); file manager approach (D64); Locked folder lock (D65). |
+| 4 | Phase 3 | Built | Files (Personal, Vault, Locked, Raw), transfers with progress and Cancel, the Locked folder and its access rule, open with and share (D64–D71). 67 JVM unit tests. |
+| 5 | Phase 3 emulator test | See CI | Folder copy into the Vault, no overwrite, move into the Locked folder, an app refused and then allowed the Locked folder by its rule, a shared file, raw Android/data listed and copied out. |
+| 6 | Release 0.4.0 | Release commit | One release this session. |
+| 7 | GitHub tools | Note | The GitHub MCP tools were retired for this session; CI is read with `gh api`. |
+
+**Known limits**
+- Biometric unlocking cannot be tested on the emulator (no fingerprint, no lock screen there); the Locked folder's
+  files and its bridge rule are.
+- Raw paths need Shevery, and Liquid Vault's All files access on the personal side (the staging folder).
+- No archives or network shares in Files: the Material Files app does those, through the bridge.
+
+**Exact next step**: Med tests 0.4.0 (`TESTING.md` § Phase 3) and sends the report. Then Phase 4 (design).

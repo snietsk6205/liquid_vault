@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -708,35 +709,38 @@ private fun HomeBar(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    BarFace(homeButtonIcon(k, s.paused == true), name, color, names, available)
-                    if (editing) {
-                        Box(
-                            Modifier
-                                .align(Alignment.TopStart)
-                                .padding(start = 4.dp, top = 3.dp)
-                                .size(20.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.error)
-                                .clickable { onRemove(k) }
-                                .semantics { contentDescription = "Take $name off" },
-                            contentAlignment = Alignment.Center,
-                        ) { Box(Modifier.size(width = 9.dp, height = 2.dp).background(MaterialTheme.colorScheme.onError)) }
-                    }
+                    BarFace(homeButtonIcon(k, s.paused == true), name, color, names, available, onRemove = if (editing) ({ onRemove(k) }) else null)
                 }
             }
         }
     }
 }
 
+/** A button of the bottom pill: its icon in a circle, its name under it; while rearranging, a − on the circle's edge. */
 @Composable
-private fun BarFace(icon: Int, name: String, color: Color, names: Boolean, available: Boolean) {
+private fun BarFace(icon: Int, name: String, color: Color, names: Boolean, available: Boolean, onRemove: (() -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
     val alpha = if (available) 1f else 0.45f
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Box(
-            Modifier.size(if (names) 32.dp else 40.dp).clip(CircleShape).background(color.copy(alpha = 0.22f * alpha)),
-            contentAlignment = Alignment.Center,
-        ) { LauncherIcon(icon, contentDescription = null, tint = ink(color).copy(alpha = alpha), size = if (names) 19.dp else 22.dp) }
+        Box(Modifier.size(if (names) 32.dp else 40.dp)) {
+            Box(
+                Modifier.matchParentSize().clip(CircleShape).background(color.copy(alpha = 0.22f * alpha)),
+                contentAlignment = Alignment.Center,
+            ) { LauncherIcon(icon, contentDescription = null, tint = ink(color).copy(alpha = alpha), size = if (names) 19.dp else 22.dp) }
+            if (onRemove != null) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .offset(x = (-8).dp, y = (-8).dp)
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(scheme.error)
+                        .clickable(onClick = onRemove)
+                        .semantics { contentDescription = "Take $name off" },
+                    contentAlignment = Alignment.Center,
+                ) { Box(Modifier.size(width = 9.dp, height = 2.dp).background(scheme.onError)) }
+            }
+        }
         if (names) {
             Spacer(Modifier.height(2.dp))
             Text(

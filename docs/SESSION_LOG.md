@@ -228,7 +228,7 @@ recommend, i agree on the design you gave me, i'll merge after you release this 
 | 6 | Apps and Access rules | Built | D87: search at the top, the two sides at the bottom with their numbers; the rule editor keeps its heading. |
 | 7 | Resume glitch | Fixed | D88: calls to the Vault copy wait up to 8 s for its channel right after Resume. |
 | 8 | Smoothness | Next report | The frame lines now name the glass and the background (D89); `TESTING.md` step 23 compares them. The cause of the 15 ms is not found yet. |
-| 9 | Tests | 76 JVM unit tests | The emulator test now checks Home's pills (top pill options, rearranging, adding a button), Files (the menu where you hold, selecting, the Locked place), Apps' pills, Settings › Pills, and Home and Files at Med's width (360 dp). |
+| 9 | Tests | 76 JVM unit tests; emulator | The emulator test now checks Home's pills (top pill options, rearranging, adding a button), Files (the menu where you hold, selecting, the Locked place), Apps' pills, Settings › Pills, and Home and Files at Med's width (360 dp). Run 47366962570 passed every check but one, which expected "Lock now" where the emulator's Vault (no lock of its own) rightly says "Lock"; the check is fixed, and a wait for a Settings row that "Recently changed" pushes off screen (20 s lost) now waits for what the check reads. Its screenshots showed the − of a button too far from its icon (moved onto the icon's edge) and the width option titled like its section (now "Wide, left or right"). |
 | 10 | Release 0.6.0 | Released | The third release of this session, which Med asked for: https://github.com/snietsk6205/liquid_vault/releases/tag/v0.6.0 |
 
 **Known limits**

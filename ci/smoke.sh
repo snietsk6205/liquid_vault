@@ -596,7 +596,7 @@ if [ "$PART" = "vault" ]; then
   run_act 0 settings-backup OK 20
   expect_last "backup: 2 settings" "a backup holds the settings and the rules, and reads back"
   adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN settings >/dev/null 2>&1
-  wait_screen settings-screen "Motion and feel" 20 exact
+  wait_screen settings-screen "Recently changed" 20
   if on_screen settings-screen "Recently changed" && on_screen settings-screen "Search settings" && on_screen settings-screen "1 changed"; then pass "Settings opens: its pages, what you changed lately, the search"; else fail "Settings opens: its pages, what you changed lately, the search"; look settings-screen; fi
   peek settings-screen
   if tap_text settings-screen "Search settings"; then
@@ -633,7 +633,8 @@ if [ "$PART" = "vault" ]; then
   run_act 0 settings-set OK 20 --es key pills.homeButtons --es value "files,apps,pause,lock,rules"
   adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN home >/dev/null 2>&1
   wait_screen home-narrow "Apps" 20 exact
-  if on_screen home-narrow "Rules" exact && on_screen home-narrow "Lock now" exact; then pass "five buttons with their names fit Home's pill on a narrow screen"; else fail "five buttons with their names fit Home's pill on a narrow screen"; look home-narrow; fi
+  # The lock button is "Lock now" only when the Vault has a lock of its own (the emulator's has not: "Lock").
+  if on_screen home-narrow "Rules" exact && { on_screen home-narrow "Lock" exact || on_screen home-narrow "Lock now" exact; }; then pass "five buttons with their names fit Home's pill on a narrow screen"; else fail "five buttons with their names fit Home's pill on a narrow screen"; look home-narrow; fi
   peek home-narrow
   run_act 0 settings-set OK 20 --es key pills.homeButtons --es value "files,apps,pause,lock"
   adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN files >/dev/null 2>&1

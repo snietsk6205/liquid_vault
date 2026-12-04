@@ -165,7 +165,7 @@ object VaultSettings {
     val HomePlace = ChoiceSetting(
         "pills.homePlace", "wide",
         listOf("wide" to "Wide", "left" to "Left", "right" to "Right"),
-        "Home's bottom pill", "As wide as the screen, or only as wide as its buttons, on the side of the hand you hold the phone with",
+        "Wide, left or right", "Home's bottom pill as wide as the screen, or only as wide as its buttons, on the side of the hand you hold the phone with",
         "pills", "bottom pill bar place left right one hand width narrow",
     )
     val TopState = BoolSetting("pills.topState", true, "Running or paused", "Home's top pill: a dot and the Vault's state", "pills", "top pill state status running paused dot")

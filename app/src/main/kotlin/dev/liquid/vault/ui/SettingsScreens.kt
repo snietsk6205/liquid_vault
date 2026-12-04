@@ -273,19 +273,19 @@ private fun Rows(settings: List<Setting<*>>, values: Map<String, Any>) {
  * differs from its default, and Reset. [path] (in search results and "Recently changed") says where it lives.
  */
 @Composable
-fun SettingRow(s: Setting<*>, values: Map<String, Any>, path: String? = null, enabled: Boolean = true, onSet: (Any) -> Unit = {}) {
+fun SettingRow(s: Setting<*>, values: Map<String, Any>, path: String? = null, enabled: Boolean = usable(s)) {
     val view = LocalView.current
+    val context = LocalContext.current
     val changed = SettingsStore.isChanged(s, values)
     fun <T : Any> put(setting: Setting<T>, value: T) {
         if (!enabled) return
         SettingsStore.set(setting, value)
         Haptics.tick(view)
-        onSet(value)
+        afterSet(context, setting, value)
     }
     fun reset() {
         SettingsStore.reset(s)
         Haptics.tick(view)
-        onSet(s.default as Any)
     }
     when (s) {
         is BoolSetting -> {
@@ -344,6 +344,23 @@ fun SettingRow(s: Setting<*>, values: Map<String, Any>, path: String? = null, en
                 )
             }
         }
+    }
+}
+
+/** Whether an option can do anything on this phone now (the same wherever its row is: its page, search, recent). */
+@Composable
+private fun usable(s: Setting<*>): Boolean = when (s) {
+    VaultSettings.BootWirelessDebugging ->
+        LocalContext.current.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
+    else -> true
+}
+
+/** What an option needs once it is on: the reminder needs Android's permission to post notifications. */
+private fun afterSet(context: Context, s: Setting<*>, value: Any) {
+    if (s == VaultSettings.BootRemindShell && value == true &&
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+    ) {
+        (context as? android.app.Activity)?.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7301)
     }
 }
 
@@ -529,7 +546,7 @@ private fun VaultAndShellPage(host: Host, values: Map<String, Any>) {
     ) { on -> scope.launch { context.say(VaultControl.setIconVisible(on)); local++ } }
     if (vaultState == null) Hint("The Vault copy does not answer: there is no Vault yet, or it is paused.")
     KitSection("When the phone starts")
-    SettingRow(VaultSettings.BootWirelessDebugging, values, enabled = canWriteSecure)
+    SettingRow(VaultSettings.BootWirelessDebugging, values)
     if (!canWriteSecure) {
         Hint("It needs a one-time permission. On your PC: $grant")
         Row(Modifier.padding(horizontal = 24.dp)) {
@@ -539,11 +556,7 @@ private fun VaultAndShellPage(host: Host, values: Map<String, Any>) {
             }) { Text("Copy the command") }
         }
     }
-    SettingRow(VaultSettings.BootRemindShell, values, onSet = { on ->
-        if (on == true && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            host.activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7301)
-        }
-    })
+    SettingRow(VaultSettings.BootRemindShell, values)
 }
 
 // ---- Backup ----

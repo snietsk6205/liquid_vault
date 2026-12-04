@@ -74,9 +74,19 @@ class MainActivity : ComponentActivity(), Host {
         }
         registerReceiver(profileEvents, filter, Context.RECEIVER_NOT_EXPORTED)
         if (savedInstanceState == null) handle(intent)
+        // Phase 4: the frame meter writes late frames to the debug log, by screen (liquid-android smoothness.md).
+        runCatching { window.addOnFrameMetricsAvailableListener(dev.liquid.vault.core.designsystem.FrameMeter(), android.os.Handler(android.os.Looper.getMainLooper())) }
         setContent {
-            LauncherTheme {
-                AppRoot(host = this, refresh = refresh, navigate = navigate.receiveAsFlow(), onFinish = { finish() })
+            val theme = dev.liquid.vault.settings.observe(dev.liquid.vault.core.common.VaultSettings.Theme)
+            val dark = when (theme) {
+                "light" -> false
+                "dark" -> true
+                else -> androidx.compose.foundation.isSystemInDarkTheme()
+            }
+            LauncherTheme(dark = dark) {
+                AppBackground {
+                    AppRoot(host = this@MainActivity, refresh = refresh, navigate = navigate.receiveAsFlow(), onFinish = { finish() })
+                }
             }
         }
     }

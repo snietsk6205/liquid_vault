@@ -120,9 +120,9 @@ fun AccessRulesScreen(host: Host, tick: Int, open: (Screen) -> Unit, onBack: () 
         }
     }
 
-    val accent = if (place == Place.VAULT) VaultPurple else PersonalBlue
+    val accent = if (place == Place.VAULT) vaultColor() else personalColor()
     editing?.let { app ->
-        CompositionLocalProvider(LocalKitScreen provides KitScreenInfo(accent = if (app.place == Place.VAULT) VaultPurple else PersonalBlue, icon = LauncherIcons.Lock)) {
+        CompositionLocalProvider(LocalKitScreen provides KitScreenInfo(accent = if (app.place == Place.VAULT) vaultColor() else personalColor(), icon = LauncherIcons.Lock)) {
             RuleEditor(app, AccessRules.ruleFor(file.rules, app.pkg, app.place), onBack = { editing = null; local++ })
         }
         return
@@ -449,7 +449,7 @@ fun AccessLogScreen(onBack: () -> Unit) {
         value = (mine + theirs).sortedByDescending { it.first.atMillis }
     }
     val time = remember { SimpleDateFormat("d MMM HH:mm:ss", Locale.getDefault()) }
-    CompositionLocalProvider(LocalKitScreen provides KitScreenInfo(accent = VaultPurple, icon = LauncherIcons.Recents)) {
+    CompositionLocalProvider(LocalKitScreen provides KitScreenInfo(accent = vaultColor(), icon = LauncherIcons.Recents)) {
         KitScaffold(title = "Access log", onBack = onBack, scroll = false) {
             KitSegments(labels = listOf("All", "Refused"), selected = if (onlyRefused) 1 else 0) { onlyRefused = it == 1 }
             val shown = entries.orEmpty().filter { !onlyRefused || !it.first.allowed }

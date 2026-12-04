@@ -154,7 +154,7 @@ fun FilesScreen(host: Host, tick: Int, onBack: () -> Unit) {
         if (selected.isNotEmpty()) selected.clear() else go(parentOf(side, path))
     }
 
-    CompositionLocalProvider(LocalKitScreen provides KitScreenInfo(accent = if (side == FileSide.VAULT) VaultPurple else PersonalBlue, icon = LauncherIcons.Folder)) {
+    CompositionLocalProvider(LocalKitScreen provides KitScreenInfo(accent = if (side == FileSide.VAULT) vaultColor() else personalColor(), icon = LauncherIcons.Folder)) {
         KitScaffold(title = "Files", onBack = onBack, scroll = false) {
             KitSegments(labels = FileSide.entries.map { it.label }, selected = FileSide.entries.indexOf(side)) {
                 selected.clear()

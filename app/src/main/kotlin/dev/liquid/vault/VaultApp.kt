@@ -13,6 +13,8 @@ class VaultApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Env.init(this)
+        // Phase 4: the settings, before anything reads them (motion, look, files, boot).
+        dev.liquid.vault.settings.SettingsStore.init(this)
         DebugLog.verbosity = LogLevel.DECISION
         // Every line also goes to logcat under one tag (the emulator test in CI waits for these sentences) and to a
         // file, so a report keeps what happened before a restart (D56).

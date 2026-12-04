@@ -130,8 +130,14 @@ data class KitBarTints(val expanded: Color, val collapsed: Color)
 fun kitBarTints(accent: Color?): KitBarTints {
     val surface = MaterialTheme.colorScheme.surface
     val container = MaterialTheme.colorScheme.surfaceContainer
-    if (accent == null) return KitBarTints(surface, container)
     val dark = kitDark()
+    // Liquid Vault (Phase 4, D73): over the app's own background the heading is a faint wash of the place's hue and the
+    // bar it leaves when scrolled is nearly opaque, so the background shows through the top of every page.
+    if (LocalKitPageColor.current == Color.Transparent) {
+        val bar = (if (accent == null) container else lerp(container, accent, if (dark) 0.18f else 0.13f)).copy(alpha = 0.94f)
+        return KitBarTints(expanded = accent?.copy(alpha = if (dark) 0.10f else 0.07f) ?: Color.Transparent, collapsed = bar)
+    }
+    if (accent == null) return KitBarTints(surface, container)
     return KitBarTints(
         expanded = lerp(surface, accent, if (dark) 0.07f else 0.05f),
         collapsed = lerp(container, accent, if (dark) 0.18f else 0.13f),
@@ -155,7 +161,7 @@ val LocalKitInGroup = compositionLocalOf { false }
  */
 @Composable
 fun KitGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val color = MaterialTheme.colorScheme.surfaceContainer
+    val color = kitCardColor()
     val bounds = remember { ArrayList<Pair<Float, Float>>() }
     Layout(
         content = { CompositionLocalProvider(LocalKitInGroup provides true, content = content) },
@@ -212,12 +218,28 @@ fun Modifier.kitLoneCard(): Modifier {
     return this
         .padding(horizontal = 16.dp, vertical = 2.dp)
         .clip(RoundedCornerShape(GroupEndCorner))
-        .background(MaterialTheme.colorScheme.surfaceContainer)
+        .background(kitCardColor())
+}
+
+/**
+ * The cards' colour: the theme's container, a little see-through when the app draws its own background (Liquid Vault,
+ * D73), so the wallpaper's colours tint the cards too. Plain alpha, no glass: cards are rows of lists.
+ */
+@Composable
+fun kitCardColor(): Color {
+    val c = MaterialTheme.colorScheme.surfaceContainer
+    return if (LocalKitPageColor.current == Color.Transparent) c.copy(alpha = 0.86f) else c
 }
 
 // ---- motion ----
 
 /** A page push's length, and its curve: Material's emphasized decelerate (leaves fast, lands slowly). */
+/**
+ * Liquid Vault (Phase 4, D73): the colour behind a page. Null is the theme's surface; the app gives Transparent when it
+ * draws its own background (the wallpaper-colour gradient or your picture) for the glass to bend.
+ */
+val LocalKitPageColor = androidx.compose.runtime.compositionLocalOf<androidx.compose.ui.graphics.Color?> { null }
+
 const val KitNavMs = 340
 val KitNavEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
 
@@ -288,7 +310,7 @@ fun KitScaffold(
     val folding = if (scroll) own else headerScroll
     val headPx = with(androidx.compose.ui.platform.LocalDensity.current) { KitHeadingFold.toPx() }
     val collapsed: () -> Float = { ((folding?.value ?: 0) / headPx).coerceIn(0f, 1f) }
-    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+    Surface(color = LocalKitPageColor.current ?: MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Box(
                 Modifier
@@ -513,7 +535,7 @@ fun KitNavRow(
 @Composable
 fun KitCard(
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.surfaceContainer,
+    color: Color = kitCardColor(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(

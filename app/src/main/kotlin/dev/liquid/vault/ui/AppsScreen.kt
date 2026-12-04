@@ -92,7 +92,7 @@ fun AppsScreen(host: Host, start: Place, tick: Int, onBack: () -> Unit) {
         } ?: emptyList()
     }
     val rows = remember(place, query, personal, vault) { AppLists.rows(place, personal.orEmpty(), vault.orEmpty(), query) }
-    val accent = if (place == Place.VAULT) VaultPurple else PersonalBlue
+    val accent = if (place == Place.VAULT) vaultColor() else personalColor()
 
     CompositionLocalProvider(LocalKitScreen provides KitScreenInfo(accent = accent, icon = if (place == Place.VAULT) LauncherIcons.Work else LauncherIcons.Apps)) {
         KitScaffold(title = "Apps", onBack = onBack, scroll = false) {

@@ -54,7 +54,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 private fun Page(title: String, icon: Int, onBack: () -> Unit, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalKitScreen provides KitScreenInfo(accent = VaultPurple, icon = icon)) {
+    CompositionLocalProvider(LocalKitScreen provides KitScreenInfo(accent = vaultColor(), icon = icon)) {
         KitScaffold(title = title, onBack = onBack) { content() }
     }
 }
@@ -135,57 +135,6 @@ fun VpnScreen(host: Host, onBack: () -> Unit) {
         ) {
             OutlinedButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) } }) { Text("Open Android's VPN settings") }
         }
-    }
-}
-
-/** Phase 1's few options (D52): the Vault copy's icon, and what happens at boot (D50). */
-@Composable
-fun SettingsScreen(host: Host, onBack: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val prefs = Prefs.of(context)
-    var local by remember { mutableIntStateOf(0) }
-    val vaultState by produceState<VaultControl.State?>(null, local) { value = VaultControl.state() }
-    var bootAdb by remember { mutableStateOf(prefs.getBoolean(Prefs.OPT_BOOT_WIRELESS_DEBUGGING, false)) }
-    var remind by remember { mutableStateOf(prefs.getBoolean(Prefs.OPT_BOOT_REMIND_SHELL, false)) }
-    val canWriteSecure = context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
-    val grant = "adb shell pm grant ${context.packageName} android.permission.WRITE_SECURE_SETTINGS"
-    Page("Settings", LauncherIcons.Settings, onBack) {
-        KitSection("The Vault")
-        SwitchRow(
-            "Show Liquid Vault in the Work tab",
-            "Its own copy inside the Vault, with the work badge. You rarely need it: you control the Vault from here.",
-            vaultState?.iconVisible ?: false,
-            enabled = vaultState != null,
-        ) { on -> scope.launch { context.say(VaultControl.setIconVisible(on)); local++ } }
-        KitSection("When the phone starts")
-        SwitchRow(
-            "Turn wireless debugging on",
-            if (canWriteSecure) "So Shevery can start right away (wireless debugging must be paired once)" else "Needs a one-time permission from your PC (below)",
-            bootAdb,
-            enabled = canWriteSecure,
-        ) { bootAdb = it; prefs.edit().putBoolean(Prefs.OPT_BOOT_WIRELESS_DEBUGGING, it).apply() }
-        if (!canWriteSecure) {
-            Words("On your PC: $grant")
-            Row(Modifier.padding(horizontal = 24.dp)) {
-                TextButton(onClick = {
-                    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("adb", grant))
-                    context.say(Outcome(true, "command copied"))
-                }) { Text("Copy the command") }
-            }
-        }
-        SwitchRow(
-            "Remind me to start Shevery",
-            "A notification after the phone starts; it also says when actions wait for the shell",
-            remind,
-        ) { on ->
-            remind = on
-            prefs.edit().putBoolean(Prefs.OPT_BOOT_REMIND_SHELL, on).apply()
-            if (on && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                host.activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7301)
-            }
-        }
-        Spacer(Modifier.height(16.dp))
     }
 }
 

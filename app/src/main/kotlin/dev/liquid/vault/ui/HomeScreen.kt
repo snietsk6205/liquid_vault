@@ -342,7 +342,14 @@ fun HomeScreen(host: Host, tick: Int, open: (Screen) -> Unit) {
 
                 // ---- what is going on (top) ----
                 KitSection("The Vault")
-                VaultCard(host, s, busy == null, createFailed, onCreateFailed = { createFailed = it }, onBusy = { busy = it }, onChanged = { local++ })
+                VaultCard(
+                    host, s, busy == null, createFailed,
+                    // What is not in the bottom pill stays one tap away here.
+                    pauseHere = "pause" !in buttons,
+                    lockHere = "lock" !in buttons,
+                    onTap = ::tap,
+                    onCreateFailed = { createFailed = it }, onBusy = { busy = it }, onChanged = { local++ },
+                )
                 KitSection("The shell (Shevery)")
                 ShellCard(context, s, queue.size, busy == null, onApply = { act("Running the waiting actions…") { ActionQueueStore.applyDue(context); Outcome(true, "") } })
                 queue.forEach { a ->
@@ -820,6 +827,9 @@ private fun VaultCard(
     s: HomeState,
     enabled: Boolean,
     createFailed: String?,
+    pauseHere: Boolean,
+    lockHere: Boolean,
+    onTap: (String) -> Unit,
     onCreateFailed: (String?) -> Unit,
     onBusy: (String?) -> Unit,
     onChanged: () -> Unit,
@@ -873,7 +883,14 @@ private fun VaultCard(
             }
             if (!s.canPause) lines += "To pause it, run once on your PC: adb shell pm grant ${context.packageName} android.permission.MODIFY_QUIET_MODE"
             if (!s.channel) lines += "Liquid Vault cannot talk to its copy in the Vault yet: open Diagnostics › L0."
-            InfoCard(if (s.paused == true) "The Vault is paused" else "The Vault is running", lines)
+            InfoCard(if (s.paused == true) "The Vault is paused" else "The Vault is running", lines) {
+                if (pauseHere && s.canPause && s.paused != null) {
+                    FilledTonalButton(enabled = enabled, onClick = { onTap("pause") }) { Text(if (s.paused == true) "Resume" else "Pause") }
+                }
+                if (lockHere && s.paused == false && s.lock?.separate == true) {
+                    OutlinedButton(enabled = enabled, onClick = { onTap("lock") }) { Text("Lock now") }
+                }
+            }
         }
     }
 }

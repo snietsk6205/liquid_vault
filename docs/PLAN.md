@@ -12,7 +12,7 @@ what Med tests on the phone is in `TESTING.md`.*
 | 1. Vault core | **Done.** Phone test of 0.2.0: every step passed but step 12, copying a downloaded app without the shell (D61), fixed in 0.3.0 (D55). Decisions D42–D54, questions Q5–Q6. |
 | 2. Access rules | **Done.** Phone test of 0.3.0 and a week of real use (D63). Decisions D55–D62. |
 | 3. File manager | **Done.** Phone test of 0.4.0 (D81). Decisions D63–D71. |
-| 4. Design | **Built** (release 0.5.0): settings declared once (search, reset, changed dots, recently changed, one-file backup), the app's own background (wallpaper colours, a picture, plain), glass on what floats, a colour per side, Motion and feel, thumb-first Home, Files options, the frame meter. **Gate:** Med's test (`TESTING.md` § Phase 4). Decisions D72–D80. |
+| 4. Design | **Built** (0.5.0, then 0.6.0). 0.5.0 passed on the phone (D89): settings declared once (search, reset, changed dots, recently changed, one-file backup), the app's own background, glass on what floats, a colour per side, Motion and feel, Files options, the frame meter. Med's review asked for floating pills: 0.6.0 (D83–D88). **Gate:** Med's test of 0.6.0 (`TESTING.md` § 0.6.0). Decisions D72–D89. |
 | 5. Launcher integration | Not started |
 
 ## How the app is built (all phases)
@@ -184,6 +184,15 @@ and a **thumb-first Home** (status at the top, a glass bar with Files, Apps, Pau
 bottom). Every option is declared once in `core/common` (`VaultSettings`); Settings (Look, Motion and feel, Files,
 Vault and shell, Backup), its search, the changed dots, Reset, Recently changed and the one-file backup come from
 it. The frame meter measures smoothness on the phone (Diagnostics › Smoothness).
+
+**0.6.0, the pills** (D83–D88; Med's review of 0.5.0, agreed on a clickable mockup): Home, Files, Apps and Access
+rules lose their big headings for a small pill at the top (only what is needed; hold it to choose what it shows) and
+a pill floating under the thumb; Settings pages and the rule editor keep WM Keyboard's headings. Home's bottom pill
+is customizable (2–5 buttons, names, wide/left/right; hold to rearrange; Settings › Pills). Files' places (Personal,
+Vault, Locked, Raw) are icons in the bottom pill, a + makes folders and imports files, tapping a file opens it, and
+holding a row opens its menu where you hold. Apps and Access rules: search at the top, the two sides at the bottom.
+Lists fade under the pills (no live blur). The pills are drawn once over the pages (`PillChrome`), and each screen
+hands over what they show. Also: calls to the Vault copy wait for it right after Resume (D88).
 
 ## Phase 5 — Launcher integration
 

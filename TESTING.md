@@ -4,6 +4,83 @@ One section per phase gate. Do the steps in order; each says what you should see
 (fish shell) with the phone on USB (or wireless) debugging; everything else is taps. When you are done, send me the
 report (the last step of each section) and anything that surprised you (a screenshot helps).
 
+## 0.6.0 — The pills (release 0.6.0)
+
+About 20 minutes. Keep your Vault as it is. Each step says what to do and what you should see; if something looks
+or feels different, note the step number (a screenshot helps).
+
+### Install
+
+1. Install 0.6.0 over 0.5.0 (the APK from the release page):
+
+   ```fish
+   adb install -r ~/Downloads/LiquidVault-0.6.0-build*.apk
+   ```
+
+2. Open **Liquid Vault**. No big heading any more: at the top, a small pill with a green dot and **Vault running**,
+   a padlock (closed when the Vault is locked, open when not) and a terminal whose dot is green when the shell is
+   connected; the **gear** in its own circle on the right. At the bottom, a floating pill with **Files**, **Apps**,
+   **Pause** and **Lock now**.
+
+### Home
+
+3. Scroll the middle of Home: the cards slide under both pills and fade out at their edges; no hard line cuts them.
+4. Hold the top pill: under it, **The top pill shows** with four switches. Turn on **How many Vault apps**: the
+   number appears in the pill. Tap outside to close.
+5. Tap the gear: Settings (with its big heading, as before). Back.
+6. Hold **Files** in the bottom pill: the buttons wiggle for a moment, each with a **−**, and a tray opens above
+   them: the buttons you can add, **Names** and **Bar**, and **Done**.
+7. Drag **Files** to the right end: the others make room as your finger passes; let go and it stays there. Tap the
+   − on **Lock now**: it goes. Tap **Rules** in the tray: it joins at the end. **Names › Off**, then **Bar › Left**:
+   the pill shrinks to its icons, on the left. Tap **Done**.
+8. Lock now is not in the pill any more, so the Vault's card has a **Lock now** button (only if the Vault has a lock
+   of its own). Tap **Rules** in the pill: Access rules. Back.
+9. Home › **Settings › Pills**: the same choices (the buttons in order, numbered). Put everything back with
+   **Reset** on each changed row: Files, Apps, Pause, Lock now, with names, wide.
+
+### Pause and resume (the fix)
+
+10. **Pause**: the top pill turns grey, **Vault paused**. Tap **Resume**, then **Apps** at once: the Vault's apps
+    come (it may take a second or two), with no "could not list the Vault's apps" message.
+
+### Files
+
+11. Tap **Files**. The top pill: Back, the place's icon, where you are, how many items, and **⋯**. The bottom pill
+    turned into four icons: **Personal** (with its name), the Vault (briefcase), Locked (padlock), Raw (terminal),
+    and a **+** in its own circle.
+12. Tap the briefcase: its name shows, the list is the Vault's files, the folders turn purple. Tap the padlock:
+    "The Locked folder is locked" › **Unlock**. Tap the terminal (Raw). Back to **Personal**.
+13. Open **DCIM**: the top pill says "Personal › DCIM". Tap that text: a menu of the folders above, the one you are in
+    ticked; tap **Personal**. The Back arrow also goes up a folder, and out of Files from the top.
+14. Tap a photo: it opens straight in your photo app. Back.
+15. Hold a file: the row lifts, the page dims, and its menu opens next to your finger: **Open with…**, **Share**,
+    **Copy to…**, **Move to…**, **Rename**, **Select**, **Delete**. Hold one near the bottom of the screen: the menu
+    opens above it. Tap outside to close.
+16. Hold a file › **Select**: the top pill says **1 selected** with **All**; the bottom pill has Copy, Move, Share,
+    Rename and Delete. Tap another file: **2 selected**, and Rename goes. The **×** ends the selection.
+17. **⋯**: Order (**Name**, **Newest first**, **Largest first**), **Show hidden files**, **Select all**, **New
+    folder**, **Read it again**. Try Newest first, then Name again.
+18. Hold the top pill: **How many items** and **Free space**. Turn Free space on: "… free" shows in the pill.
+19. **+ › New folder** › call it **pill test**: it appears. **+ › Import files** › pick any file from Downloads:
+    "1 file imported". Delete both (hold › **Delete** › type DELETE).
+20. Pull the list down: it is read again.
+
+### Apps and Access rules
+
+21. Home › **Apps**: the top pill is a search (**Search by name**) with Back; the bottom pill has **Vault** and
+    **Personal**, each with its number. Type a few letters: the list narrows. Tap **Personal**: your apps. Tap an app:
+    its sheet, as before.
+22. Home › **Access rules**: the same pills. Tap an app: its rule opens without pills, with its heading and **Save**,
+    as before. Back.
+
+### Smoothness and the report
+
+23. (Optional, 3 minutes: it tells me what makes the frames heavy.) Use Home and Files for 30 seconds each (scroll,
+    open a folder). Then **Settings › Look › Glass › Tinted** and do the same; then **Background › Plain** and the
+    same. Put both back (Reset).
+24. Home › **Diagnostics** › **Copy report** and send it, with the step numbers where you saw something else, and in
+    a few words: do the pills feel right? Is anything too small to hit? What would you change?
+
 ## Phase 4 — The design (release 0.5.0)
 
 About 25 minutes. Keep your Vault as it is. Each step says what to tap and what you should see; if something looks

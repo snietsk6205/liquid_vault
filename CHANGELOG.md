@@ -2,6 +2,42 @@
 
 All notable changes to Liquid Vault, newest first. Each version's section is also its release notes on GitHub.
 
+## 0.6.0 — 2026-12-04
+
+*The pills: a small pill at the top, a floating pill under your thumb, and menus that open where you hold.*
+
+### Added
+- **Home's bottom pill is yours**: hold it, and its buttons wiggle; drag one along to move it, tap its − to take it
+  off, or add one from the tray: **Files, Apps, Pause or resume, Lock now, My apps, Rules, VPN, Settings, Checks**
+  (two to five). Names under the buttons on or off, and the pill wide, or narrow on the left or the right for one
+  hand. **Done** ends it.
+- **The top pills show what you choose**: hold Home's top pill to show or hide whether the Vault is running, its
+  lock, the shell and how many Vault apps it has; hold Files' top pill for how many items and the free space.
+- **Settings › Pills**: Home's buttons and what the top pills show, in one page.
+- **Files**: the **+** beside the bottom pill makes a **New folder** or **Imports files** (Android's picker) into the
+  folder you are in; **⋯** has the order, Show hidden files, Select all, New folder and Read it again; tap where you
+  are in the top pill to jump to a folder above; **pull down** to read the folder again.
+
+### Changed
+- **Home**: the big "Liquid Vault" heading is gone. A small pill at the top says whether the Vault is running,
+  whether it is locked and whether the shell is connected, with the **gear** (Settings) beside it; the buttons float
+  in a pill under your thumb. Whatever you take off the pill stays on Home: Files as a row, Pause and Lock now on the
+  Vault's card.
+- **Files**: the top is one small pill: Back, where you are, how many items. **Personal, Vault, Locked and Raw** are
+  icons in the bottom pill, the one you are in with its name. **Tapping a file opens it** in its usual app (hold it
+  and choose Open with… for another app).
+- **Holding a file or folder** lifts it and opens its menu right where you hold: Open with…, Share, Copy to…,
+  Move to…, Rename, Select and Delete. While you select, the top pill counts and the bottom pill has Copy, Move,
+  Share, Rename and Delete.
+- **Apps** and **Access rules**: the search is the top pill; the bottom pill switches between the Vault's apps and
+  yours, with how many each side has.
+- Lists scroll under the pills and fade out at their edges; the pills float.
+- Diagnostics › Smoothness: each line also says which glass and background were on.
+
+### Fixed
+- Right after **Resume**, Liquid Vault no longer logs "could not list the Vault's apps: … Unknown authority": it
+  waits a few seconds for the Vault to be fully back.
+
 ## 0.5.0 — 2026-12-04
 
 *Phase 4: the design. Liquid Vault looks and moves like Liquid Launcher, and every option is in one Settings.*

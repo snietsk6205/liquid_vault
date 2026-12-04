@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import dev.liquid.vault.AppSide
 import dev.liquid.vault.Env
 import dev.liquid.vault.core.common.Place
+import dev.liquid.vault.core.common.VaultSettings
 import dev.liquid.vault.core.designsystem.KitNavEasing
 import dev.liquid.vault.core.designsystem.KitNavMs
 import dev.liquid.vault.core.designsystem.LocalKitBackTo
@@ -33,6 +34,7 @@ import dev.liquid.vault.core.designsystem.LocalKitNav
 import dev.liquid.vault.core.designsystem.LocalKitShared
 import dev.liquid.vault.core.designsystem.MotionScale
 import dev.liquid.vault.diag.Host
+import dev.liquid.vault.settings.observe
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -89,6 +91,15 @@ fun AppRoot(host: Host, refresh: StateFlow<Int>, navigate: Flow<String>, onFinis
         if (stack.size > 1) stack.removeAt(stack.lastIndex) else onFinish()
     }
     LaunchedEffect(navigate) { navigate.collect { key -> Screen.of(key)?.let(::push) } }
+    // The frame meter's lines also name the look, so the phone's numbers can be compared per glass and background
+    // (0.5.0's report: about 15 ms of GPU work a frame on every screen).
+    val glass = observe(VaultSettings.Glass)
+    val background = observe(VaultSettings.Background)
+    val look = remember(glass, background) {
+        val g = VaultSettings.Glass.options.firstOrNull { it.first == glass }?.second ?: glass
+        val b = VaultSettings.Background.options.firstOrNull { it.first == background }?.second ?: background
+        "$g glass on ${b.lowercase()}"
+    }
     BackHandler(enabled = stack.size > 1) { pop() }
     // A breadcrumb goes back to the place [depth] deep.
     val backTo: (Int) -> Unit = { depth -> while (stack.size > 1 && stack.last().depth > depth) stack.removeAt(stack.lastIndex) }
@@ -111,7 +122,7 @@ fun AppRoot(host: Host, refresh: StateFlow<Int>, navigate: Flow<String>, onFinis
                 label = "page",
             ) { entry ->
                 // The frame meter names late frames by screen.
-                dev.liquid.vault.core.designsystem.FrameCost.label = entry.screen.key
+                dev.liquid.vault.core.designsystem.FrameCost.label = "${entry.screen.key}; $look"
                 val slot: (PillSpec?) -> Unit = remember(entry.id) { { spec -> pills[entry.id] = spec } }
                 DisposableEffect(entry.id) { onDispose { pills.remove(entry.id) } }
                 CompositionLocalProvider(

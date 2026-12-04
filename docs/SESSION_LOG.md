@@ -206,3 +206,40 @@ side**, **thumb-first Home**.
 **Exact next step**: Med tests 0.5.0 (`TESTING.md` § Phase 4) and sends the report. Then Phase 5 (launcher
 integration), which needs changes in the launcher's repository: Med allows them in a session, or makes them himself.
 
+
+### Session 4, continued — 2026-12-04 · 0.5.0 report and design review, then the pills (release 0.6.0)
+
+**Asked**: Med's review of 0.5.0, with screenshots: "in the picture that has liquid vault at the top: i want that
+area to be replaced with something nice and consistent like a small top pill [reason is that it takes too much space
+and not good looking] the bottom pill is supposed to be floating and nicer looking, and i want to be able to change
+the placement the buttons"; "the files is not good, all of that at the top is wasted space … the personal vault
+locked and raw should be at the bottom … [you don't have to type them just give them logos] so they should be linked,
+also the popup when i hold should be better and around the area i clicked not at the bottom"; "i don't want you to
+change anything in the code until we agree on a nicer design". After the mockup: "ok good, continue, do what you
+recommend, i agree on the design you gave me, i'll merge after you release this version."
+
+| # | Point | State | What |
+|---|---|---|---|
+| 1 | 0.5.0 on the phone | Passed | D89: no crash, nothing new failing; 2.4 % of 22 042 frames late; about 15 ms of GPU work a frame on every screen. |
+| 2 | Design | Agreed | A clickable mockup at Med's width (https://claude.ai/artifact/D6kbTqvVfPVXve6jFhShVY), then Med's four answers, all as recommended: Settings keep their headings; tapping a file opens it; the places as icons with the current one named; the same pills on Apps. |
+| 3 | Pills | Built | D83: one top pill and one bottom pill drawn over the pages, each screen handing over what they show; lists fade under them (strip masks, no live blur). |
+| 4 | Home | Built | D84: the status pill (running or paused, lock, shell, optionally the number of apps) and the gear; the bottom pill holds 2–5 buttons you choose, named or not, wide, left or right; hold it to rearrange; Settings › Pills. Whatever is not in the pill stays on Home. |
+| 5 | Files | Built | D85, D86: the top pill (Back, where you are with a menu of the folders above, count and free space, ⋯), the places in the bottom pill, + (New folder, Import files), tap opens, the menu where you hold with the row lifted, selection in the pills, pull to refresh. |
+| 6 | Apps and Access rules | Built | D87: search at the top, the two sides at the bottom with their numbers; the rule editor keeps its heading. |
+| 7 | Resume glitch | Fixed | D88: calls to the Vault copy wait up to 8 s for its channel right after Resume. |
+| 8 | Smoothness | Next report | The frame lines now name the glass and the background (D89); `TESTING.md` step 23 compares them. The cause of the 15 ms is not found yet. |
+| 9 | Tests | 76 JVM unit tests | The emulator test now checks Home's pills (top pill options, rearranging, adding a button), Files (the menu where you hold, selecting, the Locked place), Apps' pills, Settings › Pills, and Home and Files at Med's width (360 dp). |
+| 10 | Release 0.6.0 | Released | The third release of this session, which Med asked for: https://github.com/snietsk6205/liquid_vault/releases/tag/v0.6.0 |
+
+**Known limits**
+- The bottom pill sits wide, left or right; it cannot be dragged anywhere on the screen (it would cover the content;
+  order and side give the same comfort).
+- The pills bend Liquid Vault's own background, not the rows under them: the rows fade out instead (a live blur of
+  the list would cost GPU time on every scrolled frame).
+- The Vault copy's few screens (rarely opened) keep the old look.
+- Smoothness is judged on the phone only (the emulator draws in software).
+
+**Exact next step**: Med tests 0.6.0 (`TESTING.md` § 0.6.0), sends the report, and merges this branch into main
+(a pull request from `ccr-fb1692aa-5r879i`, "Create a merge commit"). Then the launcher's problems in their own
+session, and last Phase 5 (launcher integration), in a session with both repositories and Med's permission to change
+the launcher.

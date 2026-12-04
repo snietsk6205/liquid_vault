@@ -101,14 +101,31 @@ object Channel {
     /** How long a call waits for the other copy to start; it waits only while the Vault is running (not paused). */
     private const val START_WAIT_MS = 8_000L
     private const val START_STEP_MS = 300L
-    @Volatile private var lastWaitNote = 0L
 
-    private fun mayWait(t: Throwable, until: Long): Boolean {
-        if (!isStarting(t) || android.os.SystemClock.elapsedRealtime() > until) return false
+    /**
+     * How long a call waits while the Vault is still locked. A Vault with a lock of its own stays locked after a restart
+     * until you open it (its copy cannot run before that), so a wait could only make every call slow; right after Resume
+     * it unlocks within a second or two.
+     */
+    private const val LOCKED_WAIT_MS = 3_000L
+    @Volatile private var lastWaitNote = 0L
+    @Volatile private var stayedLockedAt = Long.MIN_VALUE / 2
+
+    private fun mayWait(t: Throwable, started: Long): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!isStarting(t) || now - started > START_WAIT_MS) return false
         // A paused Vault never publishes it: no point waiting.
         val vault = (if (Env.isVaultSide) null else Env.vaultUser())
         if (vault != null && runCatching { Env.um.isQuietModeEnabled(vault) }.getOrDefault(false)) return false
-        val now = android.os.SystemClock.elapsedRealtime()
+        if (vault != null && runCatching { Env.um.isUserUnlocked(vault) }.getOrDefault(true) == false) {
+            // It stayed locked a moment ago: answer at once until it is unlocked.
+            if (now - stayedLockedAt < 60_000) return false
+            if (now - started > LOCKED_WAIT_MS) {
+                stayedLockedAt = now
+                DebugLog.event("Channel", "the Vault is still locked: its copy can answer once you unlock the Vault (open one of its apps)")
+                return false
+            }
+        }
         if (now - lastWaitNote > 10_000) {
             lastWaitNote = now
             DebugLog.event("Channel", "the ${if (Env.isVaultSide) "personal" else "Vault"} copy is still starting (Android has not published its channel yet): waiting for it")
@@ -116,27 +133,27 @@ object Channel {
         return true
     }
 
-    /** [call], waiting (up to 8 s) while the other copy is still starting; for coroutines. */
+    /** [call], waiting (up to 8 s; 3 s while the Vault is locked) while the other copy is still starting; for coroutines. */
     suspend fun callWhenStarted(method: String, arg: String? = null, extras: Bundle? = null): Bundle? {
-        val until = android.os.SystemClock.elapsedRealtime() + START_WAIT_MS
+        val started = android.os.SystemClock.elapsedRealtime()
         while (true) {
             try {
                 return call(method, arg, extras)
             } catch (e: IllegalArgumentException) {
-                if (!mayWait(e, until)) throw e
+                if (!mayWait(e, started)) throw e
                 kotlinx.coroutines.delay(START_STEP_MS)
             }
         }
     }
 
-    /** [call], waiting (up to 8 s) while the other copy is still starting; for a thread that may block (files). */
+    /** [call], waiting like [callWhenStarted]; for a thread that may block (files). */
     fun callWhenStartedBlocking(method: String, arg: String? = null, extras: Bundle? = null): Bundle? {
-        val until = android.os.SystemClock.elapsedRealtime() + START_WAIT_MS
+        val started = android.os.SystemClock.elapsedRealtime()
         while (true) {
             try {
                 return call(method, arg, extras)
             } catch (e: IllegalArgumentException) {
-                if (!mayWait(e, until)) throw e
+                if (!mayWait(e, started)) throw e
                 Thread.sleep(START_STEP_MS)
             }
         }

@@ -90,7 +90,9 @@ import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -123,6 +125,10 @@ import kotlin.math.roundToInt
  * only what is in them changes. The pages scroll under them and fade out before they reach them: the glass bends only
  * Liquid Vault's own background, never the scrolling rows (liquid-android smoothness.md).
  */
+
+/** A hue as ink: itself on a dark background, darker on a light one so it reads (as the kit's tiles do). */
+@Composable
+fun ink(c: Color): Color = if (dev.liquid.vault.core.designsystem.kitDark()) c else androidx.compose.ui.graphics.lerp(c, Color.Black, 0.4f)
 
 /** Where Home's bottom pill sits (Settings › Pills). */
 enum class BarPlace { WIDE, LEFT, RIGHT }
@@ -680,6 +686,95 @@ fun PillOptions(anchor: Rect, options: List<BoolSetting>, onDismiss: () -> Unit)
                 ) {
                     Text(s.title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
                     Switch(checked = on, onCheckedChange = { SettingsStore.set(s, it) })
+                }
+            }
+        }
+    }
+}
+
+/** A list's rows as one group (WM Keyboard's): 24 dp at its ends, 6 dp where two rows meet. */
+fun groupRowShape(index: Int, count: Int): androidx.compose.ui.graphics.Shape {
+    val end = 24.dp
+    val inner = 6.dp
+    return RoundedCornerShape(
+        topStart = if (index == 0) end else inner,
+        topEnd = if (index == 0) end else inner,
+        bottomStart = if (index == count - 1) end else inner,
+        bottomEnd = if (index == count - 1) end else inner,
+    )
+}
+
+/** A row of a group in a long list: its card, at the page's margins, 3 dp from the next. */
+@Composable
+fun Modifier.groupRow(index: Int, count: Int): Modifier =
+    this
+        .fillMaxWidth()
+        .padding(horizontal = 16.dp, vertical = 1.5.dp)
+        .clip(groupRowShape(index, count))
+        .background(dev.liquid.vault.core.designsystem.kitCardColor())
+
+/** A top pill with Back and a search field (Apps, Access rules); the keyboard opens under your thumb as usual. */
+@Composable
+fun RowScope.SearchTop(query: String, hint: String, onQuery: (String) -> Unit, onBack: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    PillIconButton(LauncherIcons.ArrowBack, "Back") { onBack() }
+    LauncherIcon(LauncherIcons.Search, contentDescription = null, tint = scheme.onSurfaceVariant, size = 20.dp)
+    Spacer(Modifier.width(10.dp))
+    androidx.compose.foundation.text.BasicTextField(
+        value = query,
+        onValueChange = onQuery,
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(scheme.primary),
+        modifier = Modifier.weight(1f),
+        decorationBox = { inner ->
+            Box(contentAlignment = Alignment.CenterStart) {
+                if (query.isEmpty()) Text(hint, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, maxLines = 1)
+                inner()
+            }
+        },
+    )
+    if (query.isNotEmpty()) PillIconButton(LauncherIcons.Close, "Clear the search") { onQuery("") } else Spacer(Modifier.width(12.dp))
+}
+
+/** One tab of a bottom pill: its icon and name, in its hue when chosen; [badge] a number beside the name. */
+class PillTab(val key: String, val icon: Int, val label: String, val color: Color, val badge: String? = null, val description: String = label)
+
+/** Two or three tabs in the bottom pill (Apps' and Access rules' sides), each named. */
+@Composable
+fun PillTabs(tabs: List<PillTab>, current: String, onSelect: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        tabs.forEach { t ->
+            androidx.compose.runtime.key(t.key) {
+                val on = t.key == current
+                val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(if (on) t.color.copy(alpha = 0.24f) else Color.Transparent)
+                        .clickable(interactionSource = interaction, indication = null) { onSelect(t.key) }
+                        .squishOn(interaction)
+                        .clearAndSetSemantics {
+                            contentDescription = t.description
+                            role = Role.Tab
+                            selected = on
+                        },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LauncherIcon(t.icon, contentDescription = null, tint = ink(t.color), size = 22.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(t.label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
+                    if (t.badge != null) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(t.badge, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
                 }
             }
         }

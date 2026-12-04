@@ -7,12 +7,8 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.runtime.State as AnimState
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -73,7 +69,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -110,7 +105,6 @@ import dev.liquid.vault.core.designsystem.LauncherIcons
 import dev.liquid.vault.core.designsystem.LocalKitScreen
 import dev.liquid.vault.core.designsystem.Motion
 import dev.liquid.vault.core.designsystem.MotionScale
-import dev.liquid.vault.core.designsystem.kitDark
 import dev.liquid.vault.core.designsystem.kitLoneCard
 import dev.liquid.vault.core.designsystem.squishOn
 import dev.liquid.vault.diag.Host
@@ -163,9 +157,6 @@ private fun homeButtonColor(key: String): Color = when (key) {
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
-/** A hue as ink: itself on a dark background, darker on a light one so it reads (as the kit's tiles do). */
-@Composable
-private fun ink(c: Color): Color = if (kitDark()) c else lerp(c, Color.Black, 0.4f)
 
 /** Everything the Home screen shows, read off the main thread. */
 private data class HomeState(
@@ -198,10 +189,10 @@ private data class HomeState(
                 ours = ours,
                 paused = paused,
                 canPause = VaultPower.canPause(context),
-                vaultApps = if (same) before?.vaultApps else null,
+                vaultApps = if (same) before.vaultApps else null,
                 personalApps = before?.personalApps,
-                lock = if (same) before?.lock else null,
-                vaultState = if (same) before?.vaultState else null,
+                lock = if (same) before.lock else null,
+                vaultState = if (same) before.vaultState else null,
                 channel = Channel.ready(),
                 wirelessDebugging = runCatching { Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled") == 1 }.getOrNull(),
             )
@@ -549,14 +540,26 @@ private fun PillText(text: String) {
 
 // ---- the bottom pill ----
 
-/** The wiggle of the buttons while you rearrange them (iOS's, small): degrees, read while drawing. */
+/**
+ * The wiggle of the buttons when you start rearranging them and after each change (iOS's, small): a few shakes, then
+ * still, so nothing keeps drawing while the pill waits for you (degrees, read while drawing).
+ */
 @Composable
-private fun wiggle(): AnimState<Float> = rememberInfiniteTransition(label = "wiggle").animateFloat(
-    initialValue = -1.4f,
-    targetValue = 1.4f,
-    animationSpec = infiniteRepeatable(tween(150, easing = LinearEasing), RepeatMode.Reverse),
-    label = "wiggle",
-)
+private fun wiggle(editing: Boolean, change: Any): AnimState<Float> {
+    val angle = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(editing, change) {
+        if (!editing) {
+            angle.snapTo(0f)
+            return@LaunchedEffect
+        }
+        repeat(4) {
+            angle.animateTo(1.4f, tween(MotionScale.ms(140), easing = LinearEasing))
+            angle.animateTo(-1.4f, tween(MotionScale.ms(140), easing = LinearEasing))
+        }
+        angle.animateTo(0f, tween(MotionScale.ms(140)))
+    }
+    return angle.asState()
+}
 
 /**
  * Home's buttons in the floating pill. A tap does what it says; a hold starts rearranging: the buttons wiggle, a drag
@@ -591,7 +594,7 @@ private fun HomeBar(
     val shown = dragOrder ?: keys
     val buttonWidth = if (names) 62.dp else 52.dp
     val buttonPx = with(density) { buttonWidth.toPx() }
-    val wig = if (editing) wiggle() else null
+    val wig = wiggle(editing, keys)
 
     // A button that changed place slides from where it was to where it is now (set in the same frame as the move).
     fun slide(k: String, from: Float) {
@@ -638,7 +641,7 @@ private fun HomeBar(
                             translationX = if (lifted) dragX else shifts[k] ?: 0f
                             scaleX = if (lifted) 1.1f else 1f
                             scaleY = if (lifted) 1.1f else 1f
-                            rotationZ = if (lifted) 0f else (wig?.value ?: 0f) * (if (index % 2 == 0) 1f else -1f)
+                            rotationZ = if (lifted) 0f else wig.value * (if (index % 2 == 0) 1f else -1f)
                         }
                         .then(
                             if (editing) {
@@ -682,6 +685,7 @@ private fun HomeBar(
                                         interactionSource = interaction,
                                         indication = null,
                                         onLongClick = onHold,
+                                        hapticFeedbackEnabled = false,
                                         onClick = {
                                             Haptics.tick(view)
                                             onTap(k)

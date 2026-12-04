@@ -61,6 +61,20 @@ object Shares {
         return runCatching { VaultJson.decodeFromString(ShareEntry.serializer(), json) }.getOrNull()?.takeIf { it.until >= System.currentTimeMillis() }
     }
 
+    /**
+     * A tap on a file (0.6.0, D85; Med: tap opens it): Android's own app for its kind opens it, or Android asks once which
+     * app when there is no default. The link goes only to that app.
+     */
+    fun open(activity: Activity, side: FileSide, item: FileItem): Outcome = runCatching {
+        val uri = offer(activity, side, item)
+        val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, item.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        activity.startActivity(view)
+        Outcome(true, "")
+    }.getOrElse {
+        if (it is android.content.ActivityNotFoundException) Outcome(false, "no app opens ${item.name}: hold it, then Open with…")
+        else Outcome(false, "could not open ${item.name}: ${it.message ?: it.javaClass.simpleName}")
+    }
+
     /** "Open with…": Android's chooser of apps that open this kind of file, with the link given to the one you pick. */
     fun openWith(activity: Activity, side: FileSide, item: FileItem): Outcome = runCatching {
         val uri = offer(activity, side, item)

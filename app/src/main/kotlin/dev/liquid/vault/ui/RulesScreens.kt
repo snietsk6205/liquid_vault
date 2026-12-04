@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -120,22 +122,47 @@ fun AccessRulesScreen(host: Host, tick: Int, open: (Screen) -> Unit, onBack: () 
         }
     }
 
-    val accent = if (place == Place.VAULT) vaultColor() else personalColor()
+    val vaultHue = vaultColor()
+    val personalHue = personalColor()
+    val accent = if (place == Place.VAULT) vaultHue else personalHue
     editing?.let { app ->
-        CompositionLocalProvider(LocalKitScreen provides KitScreenInfo(accent = if (app.place == Place.VAULT) vaultColor() else personalColor(), icon = LauncherIcons.Lock)) {
+        // One app's rule is a page of its own, with its heading: no pills over it.
+        Pills(null)
+        CompositionLocalProvider(LocalKitScreen provides KitScreenInfo(accent = if (app.place == Place.VAULT) vaultHue else personalHue, icon = LauncherIcons.Lock)) {
             RuleEditor(app, AccessRules.ruleFor(file.rules, app.pkg, app.place), onBack = { editing = null; local++ })
         }
         return
     }
 
+    val apps = if (place == Place.VAULT) vault else personal
+    Pills(
+        PillSpec(
+            topKey = "rules",
+            top = { SearchTop(query, "Search by name", onQuery = { query = it }, onBack = onBack) },
+            bottomKey = "rules-sides",
+            bottom = {
+                PillTabs(
+                    listOf(
+                        PillTab("vault", LauncherIcons.Work, "Vault", vaultHue, description = "Vault apps"),
+                        PillTab("personal", LauncherIcons.Apps, "Personal", personalHue, description = "Personal apps"),
+                    ),
+                    current = if (place == Place.VAULT) "vault" else "personal",
+                ) { place = if (it == "vault") Place.VAULT else Place.PERSONAL }
+            },
+        ),
+    )
+
     CompositionLocalProvider(LocalKitScreen provides KitScreenInfo(accent = accent, icon = LauncherIcons.Lock)) {
-        KitScaffold(title = "Access rules", onBack = onBack, scroll = false) {
-            KitSegments(labels = listOf("Vault apps", "Personal apps"), selected = if (place == Place.VAULT) 0 else 1) {
-                place = if (it == 0) Place.VAULT else Place.PERSONAL
-            }
-            val apps = if (place == Place.VAULT) vault else personal
+        PillSurface {
             val rows = remember(apps, file, place, query) { ruleRows(apps.orEmpty(), file.rules, place, query) }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(Modifier.fillMaxSize().fadeUnderPills(), contentPadding = pillPadding()) {
+                item {
+                    Text(
+                        "Access rules",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier.padding(start = 32.dp, end = 20.dp, top = 4.dp),
+                    )
+                }
                 item {
                     Text(
                         if (place == Place.VAULT) {
@@ -149,23 +176,14 @@ fun AccessRulesScreen(host: Host, tick: Int, open: (Screen) -> Unit, onBack: () 
                     )
                 }
                 if (place == Place.VAULT && !personalAllFiles) item { PersonalAllFilesCard(context) { local++ } }
-                item {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        singleLine = true,
-                        placeholder = { Text("Search by name") },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                }
                 when {
                     place == Place.VAULT && vaultPaused -> item { Note("The Vault is paused: resume it on the Home screen to change its apps' rules.") }
                     apps == null -> item { Note(if (place == Place.VAULT) "Asking the Vault…" else "Reading your apps…") }
                     rows.isEmpty() -> item { Note(if (query.isBlank()) "No apps here." else "No app matches \"$query\".") }
                 }
-                items(rows, key = { "${it.first.place}:${it.first.pkg}" }) { (app, rule) ->
+                itemsIndexed(rows, key = { _, it -> "${it.first.place}:${it.first.pkg}" }) { i, (app, rule) ->
                     Row(
-                        Modifier.fillMaxWidth().kitLoneCard().clickable { editing = app }.padding(horizontal = 16.dp, vertical = 10.dp),
+                        Modifier.groupRow(i, rows.size).clickable { editing = app }.padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         AppIcon(app, 40.dp)
@@ -192,7 +210,6 @@ fun AccessRulesScreen(host: Host, tick: Int, open: (Screen) -> Unit, onBack: () 
                         }
                     }
                 }
-                item { Spacer(Modifier.height(24.dp)) }
             }
         }
     }

@@ -551,6 +551,32 @@ if [ "$PART" = "vault" ]; then
   adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN files >/dev/null 2>&1
   wait_screen files-screen "DCIM" 20 exact
   if on_screen files-screen "Locked" && on_screen files-screen "Raw" && on_screen files-screen "DCIM" exact; then pass "the Files screen opens and lists your personal folders"; else fail "the Files screen opens and lists your personal folders"; look files-screen; fi
+  peek files-screen
+  # 0.6.0: hold a folder and its menu opens right there, the row lifted over the rest; Select turns the bottom pill
+  # into what you can do with the selection; the Locked place asks to unlock.
+  if hold_text files-screen "DCIM" exact; then
+    wait_screen files-hold "Copy to…" 10
+    if on_screen files-hold "Copy to…" && on_screen files-hold "Select" exact && on_screen files-hold "Delete" exact; then pass "holding a folder opens its menu where you pressed"; else fail "holding a folder opens its menu where you pressed"; look files-hold; fi
+    peek files-hold
+    if tap_text files-hold "Select" exact; then
+      wait_screen files-select "1 selected" 10
+      if on_screen files-select "1 selected" && on_screen files-select "Copy" exact && on_screen files-select "Move" exact && on_screen files-select "Delete" exact; then pass "Select turns the bottom pill into the selection's actions"; else fail "Select turns the bottom pill into the selection's actions"; look files-select; fi
+      peek files-select
+      adb shell input keyevent KEYCODE_BACK
+    else
+      fail "the folder's menu has Select"
+    fi
+  else
+    fail "the DCIM folder is on screen to hold"
+  fi
+  wait_screen files-places "Locked" 10 exact
+  if tap_text files-places "Locked" exact; then
+    wait_screen files-locked "Unlock" 10 exact
+    if on_screen files-locked "The Locked folder is locked" && on_screen files-locked "Unlock" exact; then pass "the Locked place in the bottom pill asks to unlock first"; else fail "the Locked place in the bottom pill asks to unlock first"; look files-locked; fi
+    peek files-locked
+  else
+    fail "the Locked place is in the bottom pill"
+  fi
   adb shell input keyevent KEYCODE_HOME
 
   section "5d. Phase 4: settings, the look, the thumb-first Home"
@@ -603,15 +629,25 @@ if [ "$PART" = "vault" ]; then
   adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN settings-files >/dev/null 2>&1
   wait_screen files-narrow "Show hidden files" 20
   peek files-narrow
+  # The pills on a narrow screen: Home's five buttons with their names, Files' places (pictures to look at).
+  run_act 0 settings-set OK 20 --es key pills.homeButtons --es value "files,apps,pause,lock,rules"
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN home >/dev/null 2>&1
+  wait_screen home-narrow "Apps" 20 exact
+  if on_screen home-narrow "Rules" exact && on_screen home-narrow "Lock now" exact; then pass "five buttons with their names fit Home's pill on a narrow screen"; else fail "five buttons with their names fit Home's pill on a narrow screen"; look home-narrow; fi
+  peek home-narrow
+  run_act 0 settings-set OK 20 --es key pills.homeButtons --es value "files,apps,pause,lock"
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN files >/dev/null 2>&1
+  wait_screen files-screen-narrow "DCIM" 20 exact
+  peek files-screen-narrow
   adb shell wm density reset >/dev/null 2>&1
   sleep 1
-  for page in motion:Lively files:Show\ hidden\ files vault:Show\ Liquid\ Vault\ in\ the\ Work\ tab backup:Save\ a\ backup; do
+  for page in motion:Lively files:Show\ hidden\ files vault:Show\ Liquid\ Vault\ in\ the\ Work\ tab backup:Save\ a\ backup pills:Home\'s\ buttons; do
     id=${page%%:*}; want=${page#*:}
     adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN "settings-$id" >/dev/null 2>&1
     wait_screen "settings-$id" "$want" 20
     if on_screen "settings-$id" "$want"; then pass "Settings › $id opens"; else fail "Settings › $id opens"; look "settings-$id"; fi
+    case $id in backup|pills) peek "settings-$id" ;; esac
   done
-  peek settings-backup
   adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN settings-motion >/dev/null 2>&1
   wait_screen motion-page "Try it" 20 exact
   tap_text motion-page "Try it" exact || true
@@ -619,9 +655,44 @@ if [ "$PART" = "vault" ]; then
   idle_frames "the Motion page, once its drop has landed"
   adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN home >/dev/null 2>&1
   wait_screen home-screen "Apps" 20 exact
-  if on_screen home-screen "Files" exact && on_screen home-screen "Apps" exact && { on_screen home-screen "Pause" exact || on_screen home-screen "Resume" exact; }; then pass "Home has its big buttons under the thumb"; else fail "Home has its big buttons under the thumb"; look home-screen; fi
+  if on_screen home-screen "Files" exact && on_screen home-screen "Apps" exact && { on_screen home-screen "Pause" exact || on_screen home-screen "Resume" exact; }; then pass "Home has its buttons in the floating pill under the thumb"; else fail "Home has its buttons in the floating pill under the thumb"; look home-screen; fi
+  state="Vault running"
+  on_screen home-screen "Vault paused" exact && state="Vault paused"
+  if on_screen home-screen "$state" exact; then pass "Home's top pill says what the Vault is doing ($state)"; else fail "Home's top pill says what the Vault is doing"; look home-screen; fi
   peek home-screen
-  idle_frames "Home with its glass bar"
+  idle_frames "Home with its pills"
+  # Hold the top pill: what it shows, with a switch each.
+  if hold_text home-screen "$state" exact; then
+    wait_screen home-options "The top pill shows" 10
+    if on_screen home-options "Running or paused" && on_screen home-options "Shell connected"; then pass "holding the top pill shows what it can show"; else fail "holding the top pill shows what it can show"; look home-options; fi
+    peek home-options
+    adb shell input keyevent KEYCODE_BACK
+    sleep 1
+  fi
+  # Hold the bottom pill: the buttons wiggle, − takes one off, the tray adds one.
+  dump home-before-edit
+  if hold_text home-before-edit "Files" exact; then
+    wait_screen home-edit "Done" 10 exact
+    if on_screen home-edit "Done" exact && on_screen home-edit "Take Files off" && on_screen home-edit "Add VPN"; then pass "holding Home's bottom pill starts rearranging it"; else fail "holding Home's bottom pill starts rearranging it"; look home-edit; fi
+    peek home-edit
+    if tap_text home-edit "Add VPN"; then
+      sleep 1
+      run_act 0 settings-get OK 20 --es key pills.homeButtons
+      expect_last "pills.homeButtons=files,apps,pause,lock,vpn (changed)" "a button added from the tray goes last in Home's pill"
+    fi
+    wait_screen home-edit-done "Done" 10 exact
+    tap_text home-edit-done "Done" exact || adb shell input keyevent KEYCODE_BACK
+    wait_gone home-edit-gone "Take Files off" 10
+    if ! on_screen home-edit-gone "Take Files off"; then pass "Done ends the rearranging"; else fail "Done ends the rearranging"; fi
+    peek home-edit-gone
+  else
+    fail "Home's Files button is on screen to hold"
+  fi
+  # Apps under the pills: the search at the top, the two sides at the bottom.
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN apps-vault >/dev/null 2>&1
+  wait_screen apps-screen "Search by name" 20
+  if on_screen apps-screen "Vault apps" && on_screen apps-screen "Personal apps" && on_screen apps-screen "Search by name"; then pass "the Apps screen opens with its search pill and its two sides"; else fail "the Apps screen opens with its search pill and its two sides"; look apps-screen; fi
+  peek apps-screen
   run_act 0 settings-set OK 20 --es key look.theme --es value dark
   adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN home >/dev/null 2>&1
   wait_screen home-dark "Apps" 20 exact

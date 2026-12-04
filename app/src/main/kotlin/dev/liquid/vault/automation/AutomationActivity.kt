@@ -198,7 +198,11 @@ class AutomationActivity : ComponentActivity(), Host {
     private fun settings(act: String, extras: Bundle): Outcome {
         val key = extras.getString("key") ?: ""
         val setting = VaultSettings.byKey(key)
-        fun shown(s: Setting<*>) = "${s.key}=${SettingsStore.get(s)}${if (SettingsStore.isChanged(s)) " (changed)" else " (default)"}"
+        fun shown(s: Setting<*>): String {
+            val v = SettingsStore.get(s)
+            val words = (v as? List<*>)?.joinToString(",") ?: v.toString()
+            return "${s.key}=$words${if (SettingsStore.isChanged(s)) " (changed)" else " (default)"}"
+        }
         return when (act) {
             "settings-set" -> {
                 setting ?: return Outcome(false, "no setting $key")

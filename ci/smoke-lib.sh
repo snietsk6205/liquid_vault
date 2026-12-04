@@ -111,6 +111,12 @@ tap_text() {
   pos=$(python3 ci/find_text.py "$OUT/$1.xml" "$2" ${3:-}) || return 1
   adb shell input tap $pos
 }
+# hold_text <name> <text> [exact] : a long press (0.9 s) on the first node whose text or description matches.
+hold_text() {
+  local pos
+  pos=$(python3 ci/find_text.py "$OUT/$1.xml" "$2" ${3:-}) || return 1
+  adb shell input swipe ${pos% *} ${pos#* } ${pos% *} ${pos#* } 900
+}
 peek() {
   adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true
   echo "-- screen: $1"

@@ -9,6 +9,7 @@ import dev.liquid.vault.core.common.BoolSetting
 import dev.liquid.vault.core.common.ChoiceSetting
 import dev.liquid.vault.core.common.DebugLog
 import dev.liquid.vault.core.common.IntSetting
+import dev.liquid.vault.core.common.ListSetting
 import dev.liquid.vault.core.common.Setting
 import dev.liquid.vault.core.common.SettingsIo
 import dev.liquid.vault.core.common.VaultSettings
@@ -45,6 +46,7 @@ object SettingsStore {
                     is BoolSetting -> p.getBoolean(s.key, s.default)
                     is IntSetting -> p.getInt(s.key, s.default).takeIf { s.valid(it) }
                     is ChoiceSetting -> p.getString(s.key, s.default)?.takeIf { s.valid(it) }
+                    is ListSetting -> p.getString(s.key, null)?.let(s::decode)?.takeIf { s.valid(it) }
                 }
             }.getOrNull()
             if (v != null && v != s.default) map[s.key] = v
@@ -75,6 +77,7 @@ object SettingsStore {
             when (value) {
                 is Boolean -> putBoolean(s.key, value)
                 is Int -> putInt(s.key, value)
+                is List<*> -> putString(s.key, value.joinToString(","))
                 else -> putString(s.key, value.toString())
             }
         }.apply()

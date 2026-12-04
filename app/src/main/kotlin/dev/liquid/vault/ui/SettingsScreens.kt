@@ -72,6 +72,7 @@ import dev.liquid.vault.core.common.BoolSetting
 import dev.liquid.vault.core.common.ChoiceSetting
 import dev.liquid.vault.core.common.DebugLog
 import dev.liquid.vault.core.common.IntSetting
+import dev.liquid.vault.core.common.ListSetting
 import dev.liquid.vault.core.common.Setting
 import dev.liquid.vault.core.common.SettingsSearch
 import dev.liquid.vault.core.common.VaultBackup
@@ -122,6 +123,7 @@ private fun pageIcon(name: String): Int = when (name) {
     "folder" -> LauncherIcons.Folder
     "work" -> LauncherIcons.Work
     "save" -> LauncherIcons.Save
+    "widgets" -> LauncherIcons.Widgets
     else -> LauncherIcons.Settings
 }
 
@@ -256,6 +258,7 @@ fun SettingsPageScreen(host: Host, pageId: String, depth: Int, onBack: () -> Uni
                 }
                 "vault" -> VaultAndShellPage(host, values)
                 "backup" -> BackupPage()
+                "pills" -> PillsPage(values)
                 else -> Rows(VaultSettings.onPage(page.id), values)
             }
             Spacer(Modifier.height(16.dp))
@@ -320,6 +323,17 @@ fun SettingRow(s: Setting<*>, values: Map<String, Any>, path: String? = null, en
                 }
             }
         }
+        is ListSetting -> {
+            val current = (values[s.key] as? List<*>)?.filterIsInstance<String>() ?: s.default
+            Column(Modifier.fillMaxWidth().kitLoneCard().padding(vertical = 12.dp)) {
+                Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { RowHead(s, path, changed, enabled) }
+                    if (changed) TextButton(onClick = ::reset) { Text("Reset") }
+                }
+                Spacer(Modifier.height(8.dp))
+                ListEditor(s, current, enabled) { put(s, it) }
+            }
+        }
         is IntSetting -> {
             val current = values[s.key] as? Int ?: s.default
             // The slider follows the finger; the setting (and every preview) moves step by step.
@@ -344,6 +358,104 @@ fun SettingRow(s: Setting<*>, values: Map<String, Any>, path: String? = null, en
                 )
             }
         }
+    }
+}
+
+/**
+ * An ordered list (Home's buttons): what is in it, in order, each with − to take it off, then what can be added. The
+ * order is changed where it shows: hold Home's bottom pill and drag.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ListEditor(s: ListSetting, current: List<String>, enabled: Boolean, onChange: (List<String>) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val accent = kitAccent()
+    val canRemove = enabled && current.size > s.minSize
+    val canAdd = enabled && current.size < s.maxSize
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        current.forEachIndexed { i, key ->
+            ListChip(
+                label = "${i + 1}  ${s.labelOf(key)}",
+                icon = listIcon(s, key),
+                trailing = LauncherIcons.Close,
+                on = true,
+                enabled = canRemove,
+                accent = accent,
+                description = "Take ${s.labelOf(key)} off",
+            ) { onChange(current - key) }
+        }
+    }
+    val rest = s.options.filter { it.first !in current }
+    if (rest.isNotEmpty()) {
+        Text(
+            if (canAdd) "Add" else "Up to ${s.maxSize}: take one off to add another",
+            style = MaterialTheme.typography.labelLarge,
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp),
+        )
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            rest.forEach { (key, label) ->
+                ListChip(label, listIcon(s, key), LauncherIcons.Add, on = false, enabled = canAdd, accent = accent, description = "Add $label") { onChange(current + key) }
+            }
+        }
+    }
+}
+
+private fun listIcon(s: ListSetting, key: String): Int? = if (s == VaultSettings.HomeButtons) homeButtonIcon(key, paused = false) else null
+
+@Composable
+private fun ListChip(label: String, icon: Int?, trailing: Int, on: Boolean, enabled: Boolean, accent: Color, description: String, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier
+            .clip(shape)
+            .background(if (on) accent.copy(alpha = 0.2f) else Color.Transparent)
+            .border(1.dp, if (on) accent.copy(alpha = 0.55f) else scheme.outlineVariant, shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics { contentDescription = description }
+            .padding(start = 10.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val ink = if (enabled || on) scheme.onSurface else scheme.onSurface.copy(alpha = 0.45f)
+        if (icon != null) {
+            LauncherIcon(icon, contentDescription = null, tint = ink, size = 18.dp)
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(label, style = MaterialTheme.typography.labelLarge, color = ink)
+        Spacer(Modifier.width(6.dp))
+        LauncherIcon(trailing, contentDescription = null, tint = if (enabled) scheme.onSurfaceVariant else scheme.onSurfaceVariant.copy(alpha = 0.35f), size = 16.dp)
+    }
+}
+
+// ---- Pills ----
+
+@Composable
+private fun PillsPage(values: Map<String, Any>) {
+    Hint("You can also change them where they are: hold Home's bottom pill to move its buttons, hold a top pill to choose what it shows.")
+    KitSection("Home's bottom pill")
+    SettingRow(VaultSettings.HomeButtons, values)
+    SettingRow(VaultSettings.HomeNames, values)
+    SettingRow(VaultSettings.HomePlace, values)
+    KitSection("Home's top pill shows")
+    KitGroup {
+        SettingRow(VaultSettings.TopState, values)
+        SettingRow(VaultSettings.TopLock, values)
+        SettingRow(VaultSettings.TopShell, values)
+        SettingRow(VaultSettings.TopCount, values)
+    }
+    KitSection("Files' top pill shows")
+    KitGroup {
+        SettingRow(VaultSettings.FilesCount, values)
+        SettingRow(VaultSettings.FilesFree, values)
     }
 }
 

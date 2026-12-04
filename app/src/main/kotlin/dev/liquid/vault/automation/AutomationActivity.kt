@@ -208,6 +208,8 @@ class AutomationActivity : ComponentActivity(), Host {
                         is BoolSetting -> put(key, kotlinx.serialization.json.JsonPrimitive(raw.toBooleanStrictOrNull()))
                         is IntSetting -> put(key, kotlinx.serialization.json.JsonPrimitive(raw.toIntOrNull()))
                         is ChoiceSetting -> put(key, kotlinx.serialization.json.JsonPrimitive(raw))
+                        // Home's buttons: "files,apps,lock".
+                        is dev.liquid.vault.core.common.ListSetting -> put(key, kotlinx.serialization.json.JsonPrimitive(raw))
                     }
                 })
                 if (refused.isNotEmpty()) return Outcome(false, "$key cannot be $raw")

@@ -90,6 +90,58 @@ object Channel {
         return Env.app.contentResolver.call(uriFor(other), method, arg, extras)
     }
 
+    /**
+     * Android has not published the other copy's channel yet. For a second or two after the Vault comes back (Resume,
+     * a reboot) Android answers "Unknown authority" (Med's 0.5.0 report, 13:22:50: three errors right after Resume), and
+     * the call works once the Vault copy has started (0.6.0, D88).
+     */
+    fun isStarting(t: Throwable): Boolean =
+        t is IllegalArgumentException && t.message?.startsWith("Unknown authority") == true
+
+    /** How long a call waits for the other copy to start; it waits only while the Vault is running (not paused). */
+    private const val START_WAIT_MS = 8_000L
+    private const val START_STEP_MS = 300L
+    @Volatile private var lastWaitNote = 0L
+
+    private fun mayWait(t: Throwable, until: Long): Boolean {
+        if (!isStarting(t) || android.os.SystemClock.elapsedRealtime() > until) return false
+        // A paused Vault never publishes it: no point waiting.
+        val vault = (if (Env.isVaultSide) null else Env.vaultUser())
+        if (vault != null && runCatching { Env.um.isQuietModeEnabled(vault) }.getOrDefault(false)) return false
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastWaitNote > 10_000) {
+            lastWaitNote = now
+            DebugLog.event("Channel", "the ${if (Env.isVaultSide) "personal" else "Vault"} copy is still starting (Android has not published its channel yet): waiting for it")
+        }
+        return true
+    }
+
+    /** [call], waiting (up to 8 s) while the other copy is still starting; for coroutines. */
+    suspend fun callWhenStarted(method: String, arg: String? = null, extras: Bundle? = null): Bundle? {
+        val until = android.os.SystemClock.elapsedRealtime() + START_WAIT_MS
+        while (true) {
+            try {
+                return call(method, arg, extras)
+            } catch (e: IllegalArgumentException) {
+                if (!mayWait(e, until)) throw e
+                kotlinx.coroutines.delay(START_STEP_MS)
+            }
+        }
+    }
+
+    /** [call], waiting (up to 8 s) while the other copy is still starting; for a thread that may block (files). */
+    fun callWhenStartedBlocking(method: String, arg: String? = null, extras: Bundle? = null): Bundle? {
+        val until = android.os.SystemClock.elapsedRealtime() + START_WAIT_MS
+        while (true) {
+            try {
+                return call(method, arg, extras)
+            } catch (e: IllegalArgumentException) {
+                if (!mayWait(e, until)) throw e
+                Thread.sleep(START_STEP_MS)
+            }
+        }
+    }
+
     /** Opens a file of the other side's storage, as the other copy serves it (Phase 2 bridge, D58). */
     fun openStore(path: String, mode: String): ParcelFileDescriptor? = openArea("store", path, mode)
 

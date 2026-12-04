@@ -69,7 +69,7 @@ class LocalSource(override val side: FileSide, private val store: DirStore) : Fi
  */
 class ChannelSource(private val prefix: String, override val side: FileSide) : FileSource {
     private fun call(method: String, arg: String? = null, extras: Bundle? = null): Bundle =
-        Channel.call(prefix + method, arg, extras) ?: error("the Vault copy gave no answer")
+        Channel.callWhenStartedBlocking(prefix + method, arg, extras) ?: error("the Vault copy gave no answer")
 
     override fun list(dir: String): List<FileItem> {
         val b = call("List", dir)

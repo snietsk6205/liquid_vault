@@ -33,7 +33,8 @@ object VaultControl {
 
     private suspend fun call(method: String, arg: String? = null, extras: Bundle? = null): Bundle? = withContext(Dispatchers.IO) {
         if (!Channel.ready()) error("the channel to the Vault copy is not set up (Diagnostics › L0)")
-        Channel.call(method, arg, extras)
+        // Right after Resume the Vault copy takes a moment to start: wait for it instead of failing (D88).
+        Channel.callWhenStarted(method, arg, extras)
     }
 
     private fun Bundle?.outcome(): Outcome =

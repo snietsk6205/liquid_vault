@@ -74,6 +74,22 @@ object LauncherIcons {
     val Pause = R.drawable.ic_pause
     val Play = R.drawable.ic_play
 
+    // Liquid Vault 0.6.0: the pills' places, menus and buttons.
+    val Person = R.drawable.ic_person
+    val Terminal = R.drawable.ic_terminal
+    val LockOpen = R.drawable.ic_lock_open
+    val More = R.drawable.ic_more_horiz
+    val Copy = R.drawable.ic_copy
+    val Move = R.drawable.ic_move
+    val Share = R.drawable.ic_share
+    val OpenInNew = R.drawable.ic_open_in_new
+    val NewFolder = R.drawable.ic_new_folder
+    val Download = R.drawable.ic_download
+    val Key = R.drawable.ic_key
+    val Speed = R.drawable.ic_speed
+    val Movie = R.drawable.ic_movie
+    val Description = R.drawable.ic_description
+
     /** Icons a drawer tab or quick pill item can be given, by stable name. */
     val named: Map<String, Int> by lazy {
         linkedMapOf(

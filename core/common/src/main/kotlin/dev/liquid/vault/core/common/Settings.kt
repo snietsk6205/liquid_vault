@@ -1,10 +1,12 @@
 package dev.liquid.vault.core.common
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -67,6 +69,33 @@ class ChoiceSetting(
     fun labelOf(value: String): String = options.firstOrNull { it.first == value }?.second ?: value
 }
 
+/**
+ * An ordered list of values from [options] (0.6.0: Home's buttons), between [minSize] and [maxSize] long, each once.
+ * Stored as the values joined by commas; exported as a JSON array.
+ */
+class ListSetting(
+    key: String,
+    default: List<String>,
+    /** value to label */
+    val options: List<Pair<String, String>>,
+    val minSize: Int,
+    val maxSize: Int,
+    title: String,
+    summary: String = "",
+    page: String,
+    keywords: String = "",
+    hidden: Boolean = false,
+) : Setting<List<String>>(key, default, title, summary, page, keywords, hidden) {
+    override fun valid(value: List<String>) =
+        value.size in minSize..maxSize && value.toSet().size == value.size && value.all { v -> options.any { it.first == v } }
+
+    fun labelOf(value: String): String = options.firstOrNull { it.first == value }?.second ?: value
+
+    fun encode(value: List<String>): String = value.joinToString(",")
+
+    fun decode(text: String): List<String> = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+}
+
 /** A page of Settings, with its hue and icon name (the first screen lists them, liquid-android design.md §5). */
 data class SettingsPage(val id: String, val title: String, val summary: String, val hue: Long, val icon: String)
 
@@ -77,6 +106,7 @@ data class SettingsPage(val id: String, val title: String, val summary: String, 
 object VaultSettings {
     val pages = listOf(
         SettingsPage("look", "Look", "Background, glass, light or dark, the sides' colours", 0xFFEC407A, "palette"),
+        SettingsPage("pills", "Pills", "Home's buttons, and what the top pills show", 0xFFFFA726, "widgets"),
         SettingsPage("motion", "Motion and feel", "How things move, how fast, haptics", 0xFF00ACC1, "sparkle"),
         SettingsPage("files", "Files", "Hidden files, order, when the Locked folder locks", 0xFF42A5F5, "folder"),
         SettingsPage("vault", "Vault and shell", "Liquid Vault in the Work tab, what happens at boot", 0xFF7E57C2, "work"),
@@ -108,6 +138,42 @@ object VaultSettings {
         "The Vault in purple and your personal side in blue, so you always see where you are (the rest follows your wallpaper)",
         "look", "colour color side vault personal purple blue accent",
     )
+
+    // ---- Pills (0.6.0, Med's redesign: a small pill at the top, a floating pill at the bottom; hold one to change it) ----
+    /** What each of Home's buttons is called where you choose them. */
+    val homeButtonOptions = listOf(
+        "files" to "Files",
+        "apps" to "Apps",
+        "pause" to "Pause or resume",
+        "lock" to "Lock now",
+        "mine" to "My apps",
+        "rules" to "Rules",
+        "vpn" to "VPN",
+        "settings" to "Settings",
+        "checks" to "Checks",
+    )
+    val HomeButtons = ListSetting(
+        "pills.homeButtons", listOf("files", "apps", "pause", "lock"), homeButtonOptions, minSize = 2, maxSize = 5,
+        title = "Home's buttons",
+        summary = "The buttons of Home's bottom pill, in order. Hold the pill on Home to move them, add some or take some off",
+        page = "pills", keywords = "bottom pill bar buttons home order shortcuts dock add remove move",
+    )
+    val HomeNames = BoolSetting(
+        "pills.homeNames", true, "Names under Home's buttons", "Off: only their icons, a little bigger", "pills",
+        "names labels text icons bottom pill bar",
+    )
+    val HomePlace = ChoiceSetting(
+        "pills.homePlace", "wide",
+        listOf("wide" to "Wide", "left" to "Left", "right" to "Right"),
+        "Home's bottom pill", "As wide as the screen, or only as wide as its buttons, on the side of the hand you hold the phone with",
+        "pills", "bottom pill bar place left right one hand width narrow",
+    )
+    val TopState = BoolSetting("pills.topState", true, "Running or paused", "Home's top pill: a dot and the Vault's state", "pills", "top pill state status running paused dot")
+    val TopLock = BoolSetting("pills.topLock", true, "Locked or open", "Home's top pill: the Vault's lock", "pills", "top pill lock locked open")
+    val TopShell = BoolSetting("pills.topShell", true, "Shell connected", "Home's top pill: whether Shevery is connected", "pills", "top pill shell shevery connected")
+    val TopCount = BoolSetting("pills.topCount", false, "How many Vault apps", "Home's top pill", "pills", "top pill count number apps")
+    val FilesCount = BoolSetting("pills.filesCount", true, "How many items", "Files' top pill: how many are in the folder", "pills", "files top pill count number items")
+    val FilesFree = BoolSetting("pills.filesFree", false, "Free space", "Files' top pill: how much room the phone has left", "pills", "files top pill free space storage room left")
 
     // ---- Motion and feel ----
     val Feel = ChoiceSetting(
@@ -144,7 +210,11 @@ object VaultSettings {
         "A notification after a restart while the shell is off", "vault", "remind notification shevery shell boot",
     )
 
-    val all: List<Setting<*>> = listOf(Background, Blur, Dim, Glass, Theme, SideColours, Feel, Speed, HapticsOn, ShowHidden, Sort, LockAfter, BootWirelessDebugging, BootRemindShell)
+    val all: List<Setting<*>> = listOf(
+        Background, Blur, Dim, Glass, Theme, SideColours,
+        HomeButtons, HomeNames, HomePlace, TopState, TopLock, TopShell, TopCount, FilesCount, FilesFree,
+        Feel, Speed, HapticsOn, ShowHidden, Sort, LockAfter, BootWirelessDebugging, BootRemindShell,
+    )
 
     fun byKey(key: String): Setting<*>? = all.firstOrNull { it.key == key }
 
@@ -208,6 +278,7 @@ object SettingsIo {
             when (v) {
                 is Boolean -> JsonPrimitive(v)
                 is Int -> JsonPrimitive(v)
+                is List<*> -> JsonArray(v.map { JsonPrimitive(it.toString()) })
                 else -> JsonPrimitive(v.toString())
             }
         },
@@ -226,6 +297,9 @@ object SettingsIo {
                 is BoolSetting -> p?.booleanOrNull
                 is IntSetting -> p?.intOrNull?.takeIf { setting.valid(it) }
                 is ChoiceSetting -> p?.takeIf { it.isString }?.content?.takeIf { setting.valid(it) }
+                // An array of values; a comma-separated text is read too (the emulator test sets it that way).
+                is ListSetting -> (runCatching { element.jsonArray }.getOrNull()?.map { e -> runCatching { e.jsonPrimitive.content }.getOrNull() ?: "" }
+                    ?: p?.takeIf { it.isString }?.content?.let(setting::decode))?.takeIf { setting.valid(it) }
                 null -> null
             }
             if (setting == null || setting.hidden || value == null) refused += key else ok[key] = value

@@ -52,4 +52,25 @@ class SettingsTest {
         assertTrue(bad.isEmpty())
         assertEquals(listOf("look.glass", "motion.speed", "unknown.key", "motion.haptics"), why)
     }
+
+    @Test
+    fun homeButtonsAreAnOrderedListOfTwoToFive() {
+        val b = VaultSettings.HomeButtons
+        assertTrue(b.valid(listOf("lock", "files")))
+        assertFalse("one is too few", b.valid(listOf("files")))
+        assertFalse("six are too many", b.valid(listOf("files", "apps", "pause", "lock", "mine", "rules")))
+        assertFalse("each once", b.valid(listOf("files", "files")))
+        assertFalse("only known buttons", b.valid(listOf("files", "coffee")))
+        // Exported as an array, in order; read back the same; a comma-separated text is read too.
+        val text = SettingsIo.exportText(mapOf(b.key to listOf("vpn", "files", "lock")))
+        assertTrue(text.contains("["))
+        assertEquals(mapOf(b.key to listOf("vpn", "files", "lock")), SettingsIo.readText(text).first)
+        assertEquals(listOf("rules", "apps"), SettingsIo.readText("""{"pills.homeButtons":"rules,apps"}""").first[b.key])
+        assertEquals(listOf(b.key), SettingsIo.readText("""{"pills.homeButtons":["files"]}""").second)
+        assertEquals("files,apps", b.encode(listOf("files", "apps")))
+        assertEquals(listOf("files", "apps"), b.decode(" files, apps ,"))
+        // Found by search, on the Pills page.
+        assertTrue(SettingsSearch.find("buttons").any { it.setting == b && it.path == "Pills › Home's buttons" })
+        assertTrue(SettingsSearch.find("free space").any { it.setting == VaultSettings.FilesFree })
+    }
 }

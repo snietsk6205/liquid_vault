@@ -549,8 +549,8 @@ if [ "$PART" = "vault" ]; then
   expect_not "secret.txt" "a deleted file is gone"
   adb uninstall "$TPKG" | tr -d '\r' | tail -1
   adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN files >/dev/null 2>&1
-  wait_screen files-screen "Documents" 20
-  if on_screen files-screen "Locked" && on_screen files-screen "Raw" && on_screen files-screen "Documents"; then pass "the Files screen opens and lists your personal folders"; else fail "the Files screen opens and lists your personal folders"; look files-screen; fi
+  wait_screen files-screen "DCIM" 20 exact
+  if on_screen files-screen "Locked" && on_screen files-screen "Raw" && on_screen files-screen "DCIM" exact; then pass "the Files screen opens and lists your personal folders"; else fail "the Files screen opens and lists your personal folders"; look files-screen; fi
   adb shell input keyevent KEYCODE_HOME
 
   # The reboot comes before pause and resume (0.1.1): run 13 rebooted a second after a resume, and after that boot

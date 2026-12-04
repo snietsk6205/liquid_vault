@@ -166,7 +166,7 @@ recommend" (lean, own code); Locked folder behind fingerprint or PIN; hide = Fre
 | 2 | Report | Better | Allowed bridge calls no longer fill the debug log; the access log is summed up per app (D67). |
 | 3 | Questions | Closed | Q6 (D66); file manager approach (D64); Locked folder lock (D65). |
 | 4 | Phase 3 | Built | Files (Personal, Vault, Locked, Raw), transfers with progress and Cancel, the Locked folder and its access rule, open with and share (D64–D71). 67 JVM unit tests. |
-| 5 | Phase 3 emulator test | See CI | Folder copy into the Vault, no overwrite, move into the Locked folder, an app refused and then allowed the Locked folder by its rule, a shared file, raw Android/data listed and copied out. |
+| 5 | Phase 3 emulator test | Passed (run 25) | Folder copy into the Vault, no overwrite, move into the Locked folder, an app refused and then allowed the Locked folder by its rule, a shared file, raw Android/data listed and copied out by the shell. The release run checks again, with the Personal tab fix (it always showed the All files card) and a check that Files lists your folders. |
 | 6 | Release 0.4.0 | Release commit | One release this session. |
 | 7 | GitHub tools | Note | The GitHub MCP tools were retired for this session; CI is read with `gh api`. |
 

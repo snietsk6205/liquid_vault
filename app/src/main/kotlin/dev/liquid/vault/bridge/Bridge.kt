@@ -161,8 +161,9 @@ object AccessLog {
         recent.addLast(entry)
         while (recent.size > 200) recent.removeFirst()
         runCatching { file().appendText(VaultJson.encodeToString(AccessEntry.serializer(), entry) + "\n") }
-        val verdict = if (entry.allowed) "allowed" else "REFUSED"
-        DebugLog.event("Bridge", "[${entry.via}] ${entry.callerPackage} (user ${entry.callerUser}) ${entry.action} ${entry.document}: $verdict (${entry.reason})")
+        // Allowed calls are in the access log only: a file manager reading a folder wrote hundreds of debug lines and
+        // pushed everything else out of the report (0.3.0 on the phone). Refusals stay in the debug log too.
+        if (!entry.allowed) DebugLog.event("Bridge", "[${entry.via}] ${entry.callerPackage} (user ${entry.callerUser}) ${entry.action} ${entry.document}: REFUSED (${entry.reason})")
     }
 
     @Synchronized

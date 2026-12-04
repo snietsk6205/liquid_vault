@@ -936,7 +936,7 @@ object Runner {
         allowedOthers.groupBy { it.callerPackage }.forEach { (pkg, entries) -> story(pkg, entries, "allowed (on the allowed list)") }
         lines += dev.liquid.vault.core.common.Report.accessLines((refused.takeLast(8) + allowedOthers.takeLast(4)).sortedBy { it.atMillis })
         return if (refused.isNotEmpty()) r("B3", CheckStatus.PASS, "${refused.map { it.callerPackage }.distinct().joinToString()} refused when it opened what it picked (${refused.size} time(s))", lines)
-        else r("B3", CheckStatus.NOT_RUN, "no app has been refused yet: in another app (for example Gmail › Attach file), pick hello.txt through the picker's \"Liquid Vault\" place or its Work tab", lines)
+        else r("B3", CheckStatus.NOT_RUN, "no app has been refused yet: in another app (for example Gmail › Attach file), pick hello.txt through the picker's \"Liquid Vault\" place while it has no access rule (Home › Access rules)", lines)
     }
 
     /** The access log as JSON lines, for the other copy's B3 (channel call "run" with "access-log"). */

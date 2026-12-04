@@ -29,6 +29,8 @@ All notable changes to Liquid Vault, newest first. Each version's section is als
 - **Files** hides names that start with a dot unless you turn on Show hidden files; what you can do with a selection
   is in a glass bar at the bottom.
 - The boot options are in Settings › Vault and shell now; what you set in 0.2.0 is kept.
+- Choice buttons with a long name (Wallpaper colours, 5 minutes after) take the room they need instead of being cut
+  off on a narrow phone.
 
 ## 0.4.0 — 2026-12-04
 

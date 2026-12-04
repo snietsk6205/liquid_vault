@@ -592,6 +592,19 @@ if [ "$PART" = "vault" ]; then
   done
   if on_screen look-picture "No picture yet"; then pass "a picture background without a picture asks for one"; else fail "a picture background without a picture asks for one"; fi
   run_act 0 settings-set OK 20 --es key look.background --es value wallpaper
+  # Med's phone is 360 dp wide (1080 px at density 3.0), narrower than this emulator: the long choice labels
+  # ("Wallpaper colours", "5 minutes after") must still fit their segments. The pictures show it.
+  adb shell wm density 480 >/dev/null 2>&1
+  sleep 1
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN settings-look >/dev/null 2>&1
+  wait_screen look-narrow "Preview of the look" 20
+  if on_screen look-narrow "Wallpaper colours"; then pass "the Look page opens on a screen as narrow as Med's phone"; else fail "the Look page opens on a screen as narrow as Med's phone"; look look-narrow; fi
+  peek look-narrow
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN settings-files >/dev/null 2>&1
+  wait_screen files-narrow "Show hidden files" 20
+  peek files-narrow
+  adb shell wm density reset >/dev/null 2>&1
+  sleep 1
   for page in motion:Lively files:Show\ hidden\ files vault:Show\ Liquid\ Vault\ in\ the\ Work\ tab backup:Save\ a\ backup; do
     id=${page%%:*}; want=${page#*:}
     adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN "settings-$id" >/dev/null 2>&1

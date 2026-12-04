@@ -51,7 +51,19 @@ import java.io.File
 
 /** What the floating glass samples (the app's own background, D73), and how the glass is drawn. */
 class AppGlass(val backdrop: LayerBackdrop?, val quality: GlassQuality) {
-    fun style(tint: Color): GlassStyle = GlassStyle.Default.copy(quality = quality, tint = tint, rim = 0.45f)
+    fun style(tint: Color, edge: Color = Color.White): GlassStyle = GlassStyle.Default.copy(quality = quality, tint = tint, rim = 0.45f, rimColor = edge)
+}
+
+/**
+ * How the floating glass looks. The Tinted tier bends and blurs nothing (Glass › Tinted, or a plain background), so a
+ * tint like the page's own colour would make the bar vanish on a plain page: it takes the theme's raised surface colour
+ * and a visible edge instead.
+ */
+@Composable
+fun AppGlass.floatingStyle(): GlassStyle {
+    val scheme = MaterialTheme.colorScheme
+    return if (quality == GlassQuality.Tint) style(scheme.surfaceContainerHighest.copy(alpha = 0.34f), edge = scheme.outline)
+    else style(scheme.surface.copy(alpha = 0.38f))
 }
 
 val LocalAppGlass = staticCompositionLocalOf { AppGlass(null, GlassQuality.Tint) }
@@ -62,10 +74,10 @@ val LocalAppGlass = staticCompositionLocalOf { AppGlass(null, GlassQuality.Tint)
  * preview, or before the first frame) it is a plain tinted surface.
  */
 @Composable
-fun Modifier.floatingGlass(shape: CornerBasedShape, tint: Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.38f)): Modifier {
+fun Modifier.floatingGlass(shape: CornerBasedShape): Modifier {
     val glass = LocalAppGlass.current
-    val backdrop = glass.backdrop ?: return this.clip(shape).background(tint.copy(alpha = 0.92f))
-    return this.liquidGlass(backdrop, shape, glass.style(tint))
+    val backdrop = glass.backdrop ?: return this.clip(shape).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
+    return this.liquidGlass(backdrop, shape, glass.floatingStyle())
 }
 
 /**

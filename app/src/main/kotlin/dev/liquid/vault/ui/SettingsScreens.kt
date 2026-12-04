@@ -457,7 +457,7 @@ private fun LookPreview() {
                 .padding(12.dp)
                 .fillMaxWidth()
                 .height(60.dp)
-                .liquidGlass(backdrop, RoundedCornerShape(30.dp), AppGlass(backdrop, quality).style(scheme.surface.copy(alpha = 0.38f))),
+                .liquidGlass(backdrop, RoundedCornerShape(30.dp), AppGlass(backdrop, quality).floatingStyle()),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {

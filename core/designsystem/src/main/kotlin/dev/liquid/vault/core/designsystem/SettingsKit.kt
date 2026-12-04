@@ -63,6 +63,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
 /*
@@ -658,7 +659,11 @@ fun KitSegments(labels: List<String>, selected: Int, modifier: Modifier = Modifi
         label = "segmentHighlight",
     )
     val shape = RoundedCornerShape(50)
-    Box(
+    val labelStyle = MaterialTheme.typography.labelLarge
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val pad = 8.dp
+    androidx.compose.foundation.layout.BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -667,42 +672,74 @@ fun KitSegments(labels: List<String>, selected: Int, modifier: Modifier = Modifi
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
     ) {
-        // The highlight, under the labels.
+        // Each label's width as if chosen (semibold, a little wider), so a label never outgrows its segment when picked.
+        val natural = remember(labels, labelStyle, density) {
+            val chosen = labelStyle.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            labels.map { measurer.measure(it, chosen, maxLines = 1, softWrap = false).size.width + with(density) { 2 * pad.toPx() } }
+        }
+        val inset = with(density) { 6.dp.toPx() } // the highlight sits 3 dp inside the pill
+        val total = if (constraints.hasBoundedWidth) constraints.maxWidth - inset else natural.sum()
+        val shares = remember(natural, total, count) { segmentShares(natural, total, count) }
+        val starts = remember(shares) { shares.runningFold(0f) { at, w -> at + w } }
+        // The highlight, under the labels; between two segments of different widths it changes width as it slides.
         Box(
             Modifier
                 .fillMaxSize()
                 .padding(3.dp)
                 .drawBehind {
-                    val w = size.width / count
+                    val a = kotlin.math.floor(slide).toInt().coerceIn(0, (count - 2).coerceAtLeast(0))
+                    val b = (a + 1).coerceAtMost(count - 1)
+                    val f = slide - a
+                    val left = starts[a] + (starts[b] - starts[a]) * f
+                    val w = shares[a] + (shares[b] - shares[a]) * f
                     drawRoundRect(
                         accent.copy(alpha = 0.22f),
-                        topLeft = androidx.compose.ui.geometry.Offset(w * slide, 0f),
+                        topLeft = androidx.compose.ui.geometry.Offset(left, 0f),
                         size = androidx.compose.ui.geometry.Size(w, size.height),
                         cornerRadius = CornerRadius(size.height / 2f),
                     )
                 },
         )
-        Row(Modifier.fillMaxSize()) {
+        val biggest = if (labelStyle.fontSize.isSp) labelStyle.fontSize else 14.sp
+        Row(Modifier.fillMaxSize().padding(horizontal = 3.dp)) {
             labels.forEachIndexed { i, label ->
                 val on = i == index
                 Box(
                     Modifier
-                        .weight(1f)
+                        .width(with(density) { shares[i].toDp() })
                         .fillMaxHeight()
                         .clip(shape)
-                        .clickable { onSelect(i) },
+                        .clickable { onSelect(i) }
+                        .padding(horizontal = pad),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
+                    // Only when even the widened segments cannot hold the labels (a narrow phone, a big font) do they shrink.
+                    androidx.compose.foundation.text.BasicText(
                         label,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium),
-                        color = if (on) (if (kitDark()) accent else lerp(accent, Color.Black, 0.3f)) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = labelStyle.copy(
+                            fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
+                            color = if (on) (if (kitDark()) accent else lerp(accent, Color.Black, 0.3f)) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
                         maxLines = 1,
+                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = biggest, stepSize = 0.25.sp),
                     )
                 }
             }
         }
     }
+}
+
+/**
+ * How wide each of [count] segments is, out of [total] pixels, given each label's [natural] width (padding included):
+ * equal while every label fits an equal share (most controls); otherwise each label's own width plus an equal part of
+ * what is left, as iOS does for long labels; if even that does not fit, in proportion to the labels, which then shrink.
+ */
+internal fun segmentShares(natural: List<Float>, total: Float, count: Int): List<Float> {
+    if (count <= 0) return emptyList()
+    val equal = total / count
+    if (natural.size != count || natural.all { it <= equal }) return List(count) { equal }
+    val sum = natural.sum()
+    return if (sum <= total) natural.map { it + (total - sum) / count } else natural.map { it * total / sum }
 }
 
 /**

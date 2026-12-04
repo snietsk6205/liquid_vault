@@ -15,10 +15,12 @@ import dev.liquid.vault.admin.VaultSetup
 import dev.liquid.vault.channel.Channel
 import dev.liquid.vault.channel.ChannelActivity
 import dev.liquid.vault.core.common.DebugLog
+import dev.liquid.vault.core.common.VaultSettings
 import dev.liquid.vault.core.designsystem.LauncherTheme
 import dev.liquid.vault.diag.CheckStore
 import dev.liquid.vault.diag.Host
 import dev.liquid.vault.diag.Runner
+import dev.liquid.vault.settings.SettingsStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,6 +85,14 @@ class MainActivity : ComponentActivity(), Host {
                 "dark" -> true
                 else -> androidx.compose.foundation.isSystemInDarkTheme()
             }
+            // The status and navigation bars' icons follow Liquid Vault's own Light or dark, not only the phone's.
+            val view = androidx.compose.ui.platform.LocalView.current
+            androidx.compose.runtime.SideEffect {
+                androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
             LauncherTheme(dark = dark) {
                 AppBackground {
                     AppRoot(host = this@MainActivity, refresh = refresh, navigate = navigate.receiveAsFlow(), onFinish = { finish() })
@@ -102,9 +112,15 @@ class MainActivity : ComponentActivity(), Host {
     }
 
     /** The Locked folder locks again as soon as Liquid Vault leaves the screen (D65). */
+    override fun onStart() {
+        super.onStart()
+        dev.liquid.vault.files.LockedGate.back(SettingsStore.get(VaultSettings.LockAfter))
+    }
+
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) dev.liquid.vault.files.LockedGate.lock()
+        // The Locked folder locks when you leave, or a while after (Settings › Files).
+        if (!isChangingConfigurations) dev.liquid.vault.files.LockedGate.left(SettingsStore.get(VaultSettings.LockAfter))
     }
 
     override fun onDestroy() {

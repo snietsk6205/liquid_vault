@@ -94,6 +94,8 @@ fun AppBackground(content: @Composable BoxScope.() -> Unit) {
         CompositionLocalProvider(
             LocalAppGlass provides AppGlass(backdrop, quality),
             dev.liquid.vault.core.designsystem.LocalKitPageColor provides Color.Transparent,
+            // A see-through page gives no text colour of its own: the theme's, not the default black.
+            androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
         ) { content() }
     }
 }

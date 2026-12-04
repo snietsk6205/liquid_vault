@@ -123,7 +123,7 @@ fun DiagnosticsScreen(host: Host, refresh: StateFlow<Int>, onClose: () -> Unit) 
         }
     }
 
-    val accent = if (vaultSide) Color(0xFF7E57C2) else Color(0xFF1E88E5)
+    val accent = if (vaultSide) vaultColor() else personalColor()
     CompositionLocalProvider(LocalKitScreen provides KitScreenInfo(accent = accent, icon = if (vaultSide) LauncherIcons.Work else LauncherIcons.Lock)) {
         KitScaffold(title = "Diagnostics", onBack = onClose) {
             Header(side, shell, tick + localTick)
@@ -158,6 +158,8 @@ fun DiagnosticsScreen(host: Host, refresh: StateFlow<Int>, onClose: () -> Unit) 
                     confirm = ConfirmAsk("Clear all results?", "Removes this copy's saved check results (not the Vault, not the logs).", "CLEAR") { CheckStore.clearAll() }
                 }) { Text("Clear results") }
             }
+
+            FrameLines()
 
             for (group in PhaseZero.groups) {
                 val inGroup = defs.filter { it.group == group }
@@ -204,6 +206,25 @@ fun DiagnosticsScreen(host: Host, refresh: StateFlow<Int>, onClose: () -> Unit) 
             localTick++
         }
     }
+}
+
+/**
+ * The frame meter's last lines (Phase 4, liquid-android smoothness.md §9): how many frames each screen drew, how many
+ * were late and where the time went, measured on this phone. They are in the debug log and the report too.
+ */
+@Composable
+private fun FrameLines() {
+    val version by DebugLog.version.collectAsState()
+    val lines = remember(version) { DebugLog.snapshot().filter { it.tag == "Frames" }.takeLast(4).reversed() }
+    KitSection("Smoothness")
+    InfoCard(
+        "Frame meter",
+        if (lines.isEmpty()) {
+            listOf("No line yet: the meter writes one for each screen once it has drawn 120 frames or more (a few seconds of scrolling or moving).")
+        } else {
+            lines.map { DebugLog.line(it) }
+        },
+    )
 }
 
 @Composable

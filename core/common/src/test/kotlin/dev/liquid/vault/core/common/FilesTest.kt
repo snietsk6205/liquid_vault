@@ -103,4 +103,20 @@ class FilesTest {
         val old = """{"version":1,"savedAt":0,"rules":[{"pkg":"a.b","place":"VAULT","reach":"ALL"}]}"""
         assertEquals(LockedAccess.NONE, AccessRules.import(old).getOrThrow().rules.single().locked)
     }
+
+    @Test
+    fun filesAreOrderedAsSettingsSay() {
+        val items = listOf(
+            FileItem("b.txt", "b.txt", false, 300, 1_000, "text/plain"),
+            FileItem(".hidden", ".hidden", false, 10, 9_000, "text/plain"),
+            FileItem("A.jpg", "A.jpg", false, 900, 5_000, "image/jpeg"),
+            FileItem("Zed", "Zed", true, 0, 2_000, "vnd.android.document/directory"),
+            FileItem(".cache", ".cache", true, 0, 3_000, "vnd.android.document/directory"),
+        )
+        assertEquals(listOf("Zed", "A.jpg", "b.txt"), FileOrder.apply(items, "name", showHidden = false).map { it.name })
+        assertEquals(listOf(".cache", "Zed", ".hidden", "A.jpg", "b.txt"), FileOrder.apply(items, "name", showHidden = true).map { it.name })
+        assertEquals(listOf("Zed", "A.jpg", "b.txt"), FileOrder.apply(items, "date", showHidden = false).map { it.name })
+        assertEquals(listOf("Zed", "A.jpg", "b.txt"), FileOrder.apply(items, "size", showHidden = false).map { it.name })
+        assertEquals(listOf("Zed", "b.txt", "A.jpg"), FileOrder.apply(items.map { if (it.name == "b.txt") it.copy(modified = 8_000) else it }, "date", false).map { it.name })
+    }
 }

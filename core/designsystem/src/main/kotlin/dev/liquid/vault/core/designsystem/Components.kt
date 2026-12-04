@@ -71,6 +71,8 @@ object LauncherIcons {
     val Crop = R.drawable.ic_crop
     val Sparkle = R.drawable.ic_sparkle
     val Paste = R.drawable.ic_paste
+    val Pause = R.drawable.ic_pause
+    val Play = R.drawable.ic_play
 
     /** Icons a drawer tab or quick pill item can be given, by stable name. */
     val named: Map<String, Int> by lazy {

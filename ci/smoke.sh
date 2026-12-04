@@ -553,6 +553,71 @@ if [ "$PART" = "vault" ]; then
   if on_screen files-screen "Locked" && on_screen files-screen "Raw" && on_screen files-screen "DCIM" exact; then pass "the Files screen opens and lists your personal folders"; else fail "the Files screen opens and lists your personal folders"; look files-screen; fi
   adb shell input keyevent KEYCODE_HOME
 
+  section "5d. Phase 4: settings, the look, the thumb-first Home"
+  run_act 0 settings-get OK 20 --es key look.background
+  expect_last "look.background=wallpaper (default)" "the background starts as your wallpaper's colours"
+  run_act 0 settings-set OK 20 --es key look.glass --es value frosted
+  run_act 0 settings-set FAIL 20 --es key look.glass --es value shiny
+  expect_last "cannot be shiny" "a value an option cannot take is refused"
+  run_act 0 settings-set OK 20 --es key motion.speed --es value 150
+  run_act 0 settings-set FAIL 20 --es key motion.speed --es value 999
+  run_act 0 settings-export OK 20
+  expect_last '"look.glass": "frosted"' "the export has what you changed"
+  expect_not "look.background" "and only that (defaults are not stored)"
+  adb shell am force-stop --user 0 "$PKG"
+  run_act 0 settings-get OK 30 --es key look.glass
+  expect_last "look.glass=frosted (changed)" "a setting survives the app being stopped"
+  run_act 0 settings-backup OK 20
+  expect_last "backup: 2 settings" "a backup holds the settings and the rules, and reads back"
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN settings >/dev/null 2>&1
+  wait_screen settings-screen "Motion and feel" 20 exact
+  if on_screen settings-screen "Recently changed" && on_screen settings-screen "Search settings" && on_screen settings-screen "1 changed"; then pass "Settings opens: its pages, what you changed lately, the search"; else fail "Settings opens: its pages, what you changed lately, the search"; look settings-screen; fi
+  peek settings-screen
+  if tap_text settings-screen "Search settings"; then
+    sleep 1
+    adb shell input text wallpapr
+    wait_screen settings-search "Look › Background" 15
+    if on_screen settings-search "Look › Background"; then pass "the settings search finds Background, typo and all"; else fail "the settings search finds Background, typo and all"; look settings-search; fi
+    peek settings-search
+    adb shell input keyevent KEYCODE_BACK
+  else
+    fail "the settings search field is on screen"
+  fi
+  for mode in wallpaper plain picture; do
+    run_act 0 settings-set OK 20 --es key look.background --es value "$mode"
+    adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN settings-look >/dev/null 2>&1
+    wait_screen "look-$mode" "Preview of the look" 20
+    if on_screen "look-$mode" "Preview of the look" && on_screen "look-$mode" "Wallpaper colours"; then pass "the Look page and its preview draw on the $mode background"; else fail "the Look page and its preview draw on the $mode background"; look "look-$mode"; fi
+    peek "look-$mode"
+  done
+  if on_screen look-picture "No picture yet"; then pass "a picture background without a picture asks for one"; else fail "a picture background without a picture asks for one"; fi
+  run_act 0 settings-set OK 20 --es key look.background --es value wallpaper
+  for page in motion:Lively files:Show\ hidden\ files vault:Show\ Liquid\ Vault\ in\ the\ Work\ tab backup:Save\ a\ backup; do
+    id=${page%%:*}; want=${page#*:}
+    adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN "settings-$id" >/dev/null 2>&1
+    wait_screen "settings-$id" "$want" 20
+    if on_screen "settings-$id" "$want"; then pass "Settings › $id opens"; else fail "Settings › $id opens"; look "settings-$id"; fi
+  done
+  peek settings-backup
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN settings-motion >/dev/null 2>&1
+  wait_screen motion-page "Try it" 20 exact
+  tap_text motion-page "Try it" exact || true
+  idle_frames "the Motion page, once its drop has landed"
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN home >/dev/null 2>&1
+  wait_screen home-screen "Apps" 20 exact
+  if on_screen home-screen "Files" exact && on_screen home-screen "Apps" exact && { on_screen home-screen "Pause" exact || on_screen home-screen "Resume" exact; }; then pass "Home has its big buttons under the thumb"; else fail "Home has its big buttons under the thumb"; look home-screen; fi
+  peek home-screen
+  idle_frames "Home with its glass bar"
+  run_act 0 settings-set OK 20 --es key look.theme --es value dark
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN home >/dev/null 2>&1
+  wait_screen home-dark "Apps" 20 exact
+  if on_screen home-dark "Files" exact && on_screen home-dark "Vault apps"; then pass "Home draws in the dark theme"; else fail "Home draws in the dark theme"; look home-dark; fi
+  peek home-dark
+  run_act 0 settings-reset OK 20
+  run_act 0 settings-get OK 20 --es key look.glass
+  expect_last "look.glass=full (default)" "Reset puts every setting back to its default"
+  adb shell input keyevent KEYCODE_HOME
+
   # The reboot comes before pause and resume (0.1.1): run 13 rebooted a second after a resume, and after that boot
   # Android showed "Blocked by work policy" for the Vault copy (its apps had stayed suspended by the platform).
   section "6. Reboot"

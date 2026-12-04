@@ -56,6 +56,9 @@ import androidx.compose.ui.unit.dp
 import dev.liquid.vault.control.Outcome
 import dev.liquid.vault.control.VaultPower
 import dev.liquid.vault.core.common.FileItem
+import dev.liquid.vault.settings.observe
+import dev.liquid.vault.core.common.VaultSettings
+import dev.liquid.vault.core.common.FileOrder
 import dev.liquid.vault.core.common.FileNames
 import dev.liquid.vault.core.common.FileSide
 import dev.liquid.vault.core.common.RawPaths
@@ -125,6 +128,9 @@ fun FilesScreen(host: Host, tick: Int, onBack: () -> Unit) {
     val shellOk = remember(tick, refresh) { Shell.unavailableReason() == null }
     val personalAllFiles = remember(tick, refresh) { Environment.isExternalStorageManager() }
     val vaultPaused = remember(tick, refresh) { VaultPower.paused() == true }
+    val sort = observe(VaultSettings.Sort)
+    val showHidden = observe(VaultSettings.ShowHidden)
+    val lockAfter = observe(VaultSettings.LockAfter)
 
     val blocked: String? = when (side) {
         FileSide.PERSONAL -> if (personalAllFiles) null else "needs-all-files"
@@ -169,7 +175,11 @@ fun FilesScreen(host: Host, tick: Int, onBack: () -> Unit) {
                     title = "The Locked folder",
                     lines = listOf(
                         "Only Liquid Vault sees what is in it: no other app, not even one with All files access, unless you give it access in Access rules.",
-                        LockedGate.cannotCheck(context)?.let { "To open it: $it." } ?: "It opens after your fingerprint, face or phone PIN, and locks again when you leave Liquid Vault.",
+                        LockedGate.cannotCheck(context)?.let { "To open it: $it." } ?: ("It opens after your fingerprint, face or phone PIN, and locks again " + when (lockAfter) {
+                            "1m" -> "a minute after you leave Liquid Vault."
+                            "5m" -> "five minutes after you leave Liquid Vault."
+                            else -> "when you leave Liquid Vault."
+                        } + " (Settings › Files)"),
                     ),
                 ) {
                     Button(onClick = { LockedGate.unlock(host.activity) { if (!it.ok) context.say(it) } }) { Text("Unlock") }
@@ -187,23 +197,16 @@ fun FilesScreen(host: Host, tick: Int, onBack: () -> Unit) {
                         TextButton(onClick = { selected.clear() }) { Text("Done") }
                     }
                 }
-                if (selected.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { sending = SendRequest(side, selected.toList(), move = false) }) { Text("Copy to…") }
-                        Button(onClick = { sending = SendRequest(side, selected.toList(), move = true) }) { Text("Move to…") }
-                        if (selected.size == 1) OutlinedButton(onClick = { renaming = selected.first(); selected.clear() }) { Text("Rename") }
-                        OutlinedButton(onClick = { context.say(Shares.share(host.activity, side, selected.toList())) }) { Text("Share") }
-                        OutlinedButton(onClick = { deleting = selected.toList() }) { Text("Delete") }
-                    }
-                }
                 val result = listing
+                val shown = remember(result, sort, showHidden) { FileOrder.apply(result?.getOrNull().orEmpty(), sort, showHidden) }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                     when {
                         result == null -> item { Note("Reading…") }
                         result.isFailure -> item { Note(result.exceptionOrNull()?.message ?: "could not read this folder") }
                         result.getOrThrow().isEmpty() -> item { Note("Nothing here.") }
+                        shown.isEmpty() -> item { Note("Only hidden files here (their names start with a dot): Settings › Files › Show hidden files.") }
                     }
-                    items(result?.getOrNull().orEmpty(), key = { it.path }) { item ->
+                    items(shown, key = { it.path }) { item ->
                         val isSelected = selected.any { it.path == item.path }
                         FileRow(
                             item = item,
@@ -219,6 +222,24 @@ fun FilesScreen(host: Host, tick: Int, onBack: () -> Unit) {
                         )
                     }
                     item { Spacer(Modifier.height(24.dp)) }
+                }
+                // What you do with a selection, in glass under your thumb (D74).
+                if (selected.isNotEmpty()) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .floatingGlass(RoundedCornerShape(28.dp))
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(onClick = { sending = SendRequest(side, selected.toList(), move = false) }) { Text("Copy to…") }
+                        Button(onClick = { sending = SendRequest(side, selected.toList(), move = true) }) { Text("Move to…") }
+                        if (selected.size == 1) OutlinedButton(onClick = { renaming = selected.first(); selected.clear() }) { Text("Rename") }
+                        OutlinedButton(onClick = { context.say(Shares.share(host.activity, side, selected.toList())) }) { Text("Share") }
+                        OutlinedButton(onClick = { deleting = selected.toList() }) { Text("Delete") }
+                    }
                 }
             }
         }

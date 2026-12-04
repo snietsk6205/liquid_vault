@@ -310,7 +310,7 @@ fun KitScaffold(
     val folding = if (scroll) own else headerScroll
     val headPx = with(androidx.compose.ui.platform.LocalDensity.current) { KitHeadingFold.toPx() }
     val collapsed: () -> Float = { ((folding?.value ?: 0) / headPx).coerceIn(0f, 1f) }
-    Surface(color = LocalKitPageColor.current ?: MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+    Surface(color = LocalKitPageColor.current ?: MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Box(
                 Modifier

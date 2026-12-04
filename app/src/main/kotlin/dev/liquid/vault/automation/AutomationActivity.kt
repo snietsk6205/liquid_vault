@@ -6,6 +6,14 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
+import dev.liquid.vault.core.common.BoolSetting
+import dev.liquid.vault.core.common.ChoiceSetting
+import dev.liquid.vault.core.common.IntSetting
+import dev.liquid.vault.core.common.Setting
+import dev.liquid.vault.core.common.SettingsIo
+import dev.liquid.vault.core.common.VaultBackup
+import dev.liquid.vault.core.common.VaultSettings
+import dev.liquid.vault.settings.SettingsStore
 import dev.liquid.vault.Env
 import dev.liquid.vault.VaultApp
 import dev.liquid.vault.core.common.CheckStatus
@@ -176,11 +184,47 @@ class AutomationActivity : ComponentActivity(), Host {
                         val probe = (mine + theirs).filter { it.callerPackage == pkg }
                         Outcome(true, "personal bridge: ${count(mine)} · Vault bridge: ${count(theirs)}" + (pkg?.let { " · $it: ${count(probe)}" } ?: ""))
                     }
+                    // Phase 4 (D72): the settings, as the Settings screens set them ("key" and "value"), and the backup format.
+                    "settings-set", "settings-get", "settings-export", "settings-reset", "settings-backup" -> settings(act, extras)
                     else -> Outcome(false, "unknown act $act")
                 }
             }.getOrElse { Outcome(false, it.message ?: it.javaClass.simpleName) }
             Log.i(VaultApp.LOG_TAG, "AUTOMATION-ACT u${Env.myUserId} $act ${if (outcome.ok) "OK" else "FAIL"} — ${outcome.message}")
             finish()
+        }
+    }
+
+    /** Settings for the emulator test: set one as the screens do (refused when the registry refuses it), read it, export. */
+    private fun settings(act: String, extras: Bundle): Outcome {
+        val key = extras.getString("key") ?: ""
+        val setting = VaultSettings.byKey(key)
+        fun shown(s: Setting<*>) = "${s.key}=${SettingsStore.get(s)}${if (SettingsStore.isChanged(s)) " (changed)" else " (default)"}"
+        return when (act) {
+            "settings-set" -> {
+                setting ?: return Outcome(false, "no setting $key")
+                val raw = extras.getString("value") ?: ""
+                val (values, refused) = SettingsIo.read(kotlinx.serialization.json.buildJsonObject {
+                    when (setting) {
+                        is BoolSetting -> put(key, kotlinx.serialization.json.JsonPrimitive(raw.toBooleanStrictOrNull()))
+                        is IntSetting -> put(key, kotlinx.serialization.json.JsonPrimitive(raw.toIntOrNull()))
+                        is ChoiceSetting -> put(key, kotlinx.serialization.json.JsonPrimitive(raw))
+                    }
+                })
+                if (refused.isNotEmpty()) return Outcome(false, "$key cannot be $raw")
+                @Suppress("UNCHECKED_CAST")
+                SettingsStore.set(setting as Setting<Any>, values.getValue(key))
+                Outcome(true, shown(setting))
+            }
+            "settings-get" -> setting?.let { Outcome(true, shown(it)) } ?: Outcome(false, "no setting $key")
+            "settings-reset" -> { SettingsStore.resetAll(); Outcome(true, "every setting at its default") }
+            // The backup as Settings › Backup writes it, read back as Restore reads it (nothing is replaced).
+            "settings-backup" -> {
+                RulesStore.load(this)
+                val text = VaultBackup.write(SettingsStore.values.value, RulesStore.file.value, Env.versionName(), System.currentTimeMillis())
+                val c = VaultBackup.read(text).getOrThrow()
+                Outcome(true, "backup: ${c.settings?.size} settings, ${c.rules?.rules?.size} rules · ${VaultBackup.describe(c, RulesStore.file.value.rules.size)}")
+            }
+            else -> Outcome(true, SettingsStore.exportText().replace(Regex("\\s+"), " "))
         }
     }
 

@@ -96,6 +96,23 @@ object RawPaths {
     }.sortedWith(compareBy({ !it.isDir }, { it.name.lowercase() })).toList()
 }
 
+/**
+ * How Files shows a folder (Settings › Files, Phase 4): entries whose name starts with a dot only when you ask for
+ * them; folders first, then by name, newest first or largest first (ties by name).
+ */
+object FileOrder {
+    fun apply(items: List<FileItem>, sort: String, showHidden: Boolean): List<FileItem> {
+        val shown = if (showHidden) items else items.filter { !it.name.startsWith('.') }
+        val byName = compareBy<FileItem> { it.name.lowercase() }
+        val within = when (sort) {
+            "date" -> compareByDescending<FileItem> { it.modified }.then(byName)
+            "size" -> compareByDescending<FileItem> { it.size }.then(byName)
+            else -> byName
+        }
+        return shown.sortedWith(compareBy<FileItem> { !it.isDir }.then(within))
+    }
+}
+
 /** A file you chose to open in an app or share (D70): where it is, and until when the link works. */
 @Serializable
 data class ShareEntry(val side: FileSide, val path: String, val name: String, val mime: String, val size: Long, val until: Long)

@@ -128,6 +128,24 @@ object LockedGate {
         _open.value = false
     }
 
+    @Volatile private var leftAt = 0L
+
+    /** You left Liquid Vault: the folder locks now, or [after] a while (Settings › Files › The Locked folder locks). */
+    fun left(after: String) {
+        if (after == "leave") lock() else leftAt = android.os.SystemClock.elapsedRealtime()
+    }
+
+    /** You came back: it locks if you were away longer than [after] allows. */
+    fun back(after: String) {
+        val window = when (after) {
+            "1m" -> 60_000L
+            "5m" -> 300_000L
+            else -> 0L
+        }
+        if (leftAt > 0 && android.os.SystemClock.elapsedRealtime() - leftAt >= window) lock()
+        leftAt = 0
+    }
+
     /** Why the phone cannot check you, or null when it can. */
     fun cannotCheck(context: Context): String? = when (context.getSystemService(BiometricManager::class.java).canAuthenticate(AUTH)) {
         BiometricManager.BIOMETRIC_SUCCESS -> null

@@ -234,7 +234,7 @@ private fun SearchPill(query: String, onChange: (String) -> Unit, modifier: Modi
 /** One page of Settings, its rows generated from the registry, with its live preview where it has one. */
 @Composable
 fun SettingsPageScreen(host: Host, pageId: String, depth: Int, onBack: () -> Unit) {
-    val page = VaultSettings.page(pageId) ?: return onBack()
+    val page = VaultSettings.page(pageId) ?: return
     val values by SettingsStore.values.collectAsState()
     CompositionLocalProvider(
         LocalKitScreen provides KitScreenInfo(

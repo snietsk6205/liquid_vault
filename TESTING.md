@@ -70,8 +70,8 @@ or feels different, note the step number (a screenshot helps).
 21. Home › **Apps**: the top pill is a search (**Search by name**) with Back; the bottom pill has **Vault** and
     **Personal**, each with its number. Type a few letters: the list narrows. Tap **Personal**: your apps. Tap an app:
     its sheet, as before.
-22. Home › **Access rules**: the same pills. Tap an app: its rule opens without pills, with its heading and **Save**,
-    as before. Back.
+22. Home › **Access rules**: the same pills. Tap an app: its rule opens without pills, under its heading, as before.
+    Back.
 
 ### Smoothness and the report
 

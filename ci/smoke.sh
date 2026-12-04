@@ -233,15 +233,8 @@ shell_reaches_vault() {
   grep -q "^package:$PKG\$" "$OUT/shell-reach.txt"
 }
 
-# A slow emulator can show "<app> isn't responding": tap Wait (the skill's advice: detect it, dismiss it, note it).
-dismiss_anr() {
-  if on_screen "$1" "isn't responding"; then
-    note "a \"not responding\" dialog was on screen ($(python3 ci/describe_ui.py "$OUT/$1.xml" 1 | head -1 | sed -E 's/ +/ /g' | cut -c1-90)); tapped Wait"
-    tap_text "$1" "Wait" exact || true
-    sleep 1
-    dump "$1"
-  fi
-}
+# A slow emulator can show "<app> isn't responding": tap Wait, note it, keep the trace (anr_check in smoke-lib.sh).
+dismiss_anr() { anr_check "$1" || true; }
 
 start_app() {
   adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null 2>&1

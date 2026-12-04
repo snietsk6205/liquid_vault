@@ -74,7 +74,7 @@ class FrameMeter : Window.OnFrameMetricsAvailableListener {
                 "Frames",
                 "%d drawn, %d late (%.1f %%), %.1f ms on average (GPU %.1f ms; input and composing %.1f, layout %.1f, draw %.1f, sync %.1f), worst %.1f ms, %s; %s".format(
                     frames, late, late * 100f / frames, avg, gpu, ms(animNs), ms(layoutNs), ms(drawNs), ms(syncNs), worstNs / 1e6, rate,
-                    label.ifEmpty { "no moving background" },
+                    label.ifEmpty { "screen not named" },
                 ),
             )
         }

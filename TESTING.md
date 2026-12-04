@@ -4,6 +4,81 @@ One section per phase gate. Do the steps in order; each says what you should see
 (fish shell) with the phone on USB (or wireless) debugging; everything else is taps. When you are done, send me the
 report (the last step of each section) and anything that surprised you (a screenshot helps).
 
+## Phase 4 — The design (release 0.5.0)
+
+About 25 minutes. Keep your Vault as it is. Each step says what to tap and what you should see; if something looks
+different, note the step number and what you saw (a screenshot helps a lot for this phase).
+
+### Install
+
+1. Install 0.5.0 over 0.4.0 (the APK from the release page):
+
+   ```fish
+   adb install -r ~/Downloads/LiquidVault-0.5.0-build*.apk
+   ```
+
+2. Open **Liquid Vault**. Home looks different: behind everything a soft gradient in your wallpaper's colours; at
+   the top the cards **The Vault is running** and **Shell**; at the bottom, under your thumb, a glass bar with four
+   big buttons: **Files**, **Apps**, **Pause**, **Lock now** (or **Lock**).
+
+### Home
+
+3. Press **Files** and hold it a moment: it squashes like a drop and you feel a light tick. Let go: Files opens.
+   Back. **Apps** opens the Vault's apps. Back.
+4. **Pause**: the card says "The Vault is paused" and the button becomes **Resume**. Tap **Resume**.
+5. **Lock now** (if the Vault has a lock of its own): open a Work app, it asks for the Vault's lock. If the button
+   says **Lock**, it opens the page to set one (you need not set it).
+6. Scroll the middle of Home: the big heading folds into the bar; the glass bar stays at the bottom.
+
+### Settings
+
+7. Home › More › **Settings**: five rows with coloured tiles, **Look**, **Motion and feel**, **Files**, **Vault and
+   shell**, **Backup**, and at the bottom a glass **Search settings** pill.
+8. Tap the pill and type **dark**: "Look › Light or dark" appears with its buttons right there. Tap **Dark**: the
+   whole app turns dark at once, the status bar icons too. Tap ×: at the top, **Recently changed** shows it, with a
+   dot and **Reset**. Tap **Reset**: back to the phone's mode.
+9. Type **wallpapr** (with the typo) in the search: "Look › Background" is found anyway. Clear it.
+
+### Look
+
+10. Tap **Look**: the tile flies into the page's heading; under it the way back, "Settings › Look". At the top, a
+    live preview: your background, the two side chips (The Vault purple, Personal blue) and a glass bar.
+11. **Glass**: tap **Frosted**, then **Tinted**, then **Liquid**, and watch the preview's bar change (Liquid bends
+    the colours behind its edges).
+12. **A colour per side** off: the chips, the tiles and Home's buttons take your wallpaper's colours. Turn it on
+    again.
+13. **Background › A picture**: a card "No picture yet" › **Choose a picture** › pick a photo: it becomes the
+    background of the preview and of every screen. Move **Picture blur** and **Picture dim**: it changes as you
+    drag. **Remove it**, then **Background › Wallpaper colours**.
+14. (Optional) Change your phone's wallpaper, then open Liquid Vault: its colours follow.
+
+### Motion, Files, Vault and shell
+
+15. **Motion and feel**: tap the **Try it** card, a drop crosses it. **Feel › Lively**: it bounces at the end.
+    **Speed** at 200 %: everything is quicker, pages too. **Haptics** off: no more ticks. Put them back (Reset).
+16. **Files**: **Show hidden files** on, then Home › Files: names starting with a dot appear. **Order › Newest
+    first**: the newest files come first (folders always first). Put them back.
+17. **Files › The Locked folder locks › 1 minute after**. Files › **Locked** › **Unlock**. Leave Liquid Vault for
+    about 20 seconds and come back: still open. Leave it for more than a minute: it asks again. Put it back to
+    **When you leave**.
+18. **Vault and shell**: the switch "Show Liquid Vault in the Work tab" and the two boot options are here now, as
+    you set them in 0.2.0.
+
+### Backup
+
+19. **Backup › Save a backup** › choose Download › Save: "Backup saved: … settings, … rules".
+20. Change something (Look › Glass › Frosted). **Backup › Restore a backup** › the file you saved: it says what it
+    will do; type **REPLACE** › **Restore**: Glass is back as it was, and your access rules are all there.
+21. Settings (first page) › **Reset every setting** (only shown when something differs from the defaults) › type
+    **RESET**: everything is back to the defaults.
+
+### Smoothness and the report
+
+22. Use the app for a minute (scroll Home, open Settings and Files), then Home › More › **Diagnostics**: a new
+    card **Smoothness** shows lines like "640 drawn, 3 late (0.5 %) … home".
+23. **Copy report** and send it, with the step numbers where you saw something else, and in a few words: does it
+    feel smooth? Is the glass bar easy to read on your wallpaper? What would you change in the look?
+
 ## Phase 3 — Files and the Locked folder (release 0.4.0)
 
 About 25 minutes. Keep your Vault as it is. Each step says what to tap and what you should see; if something looks

@@ -602,6 +602,7 @@ if [ "$PART" = "vault" ]; then
   adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN settings-motion >/dev/null 2>&1
   wait_screen motion-page "Try it" 20 exact
   tap_text motion-page "Try it" exact || true
+  sleep 2
   idle_frames "the Motion page, once its drop has landed"
   adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN home >/dev/null 2>&1
   wait_screen home-screen "Apps" 20 exact

@@ -2,6 +2,34 @@
 
 All notable changes to Liquid Vault, newest first. Each version's section is also its release notes on GitHub.
 
+## 0.5.0 — 2026-12-04
+
+*Phase 4: the design. Liquid Vault looks and moves like Liquid Launcher, and every option is in one Settings.*
+
+### Added
+- **Settings, rebuilt** (Home › More › Settings): five pages on coloured tiles, **Look**, **Motion and feel**,
+  **Files**, **Vault and shell** and **Backup**. A dot marks what you changed, with **Reset** beside it;
+  **Recently changed** is at the top; the **search** floats in glass at the bottom and forgives a typo.
+- **Look**, with a live preview: **Background**, your wallpaper's colours (they follow your wallpaper), a picture of
+  yours (blurred and dimmed as you like) or plain; **Glass**, Liquid (bends and blurs), Frosted or Tinted;
+  **Light or dark**, like the phone, light or dark; **A colour per side**, the Vault purple and your side blue.
+- **Motion and feel**: **Feel** (Calm, Liquid, Lively), **Speed** and **Haptics**, with a drop to try them on.
+- **Files** options: **Show hidden files**, **Order** (name, newest first, largest first), and when **the Locked
+  folder locks** (when you leave, or 1 or 5 minutes after).
+- **Backup**: your settings and access rules in one file; **Restore** (you type REPLACE first); **Copy the settings
+  as text**. Rules backups from 0.3.0 and 0.4.0 restore here too. **Reset every setting** (you type RESET first).
+- **Diagnostics › Smoothness**: the frame meter's lines, per screen: frames drawn, late frames and where the time
+  went.
+
+### Changed
+- **Home is thumb-first**: what the Vault and the shell are doing at the top, the places in the middle, and a glass
+  bar at the bottom with **Files**, **Apps**, **Pause/Resume** and **Lock now**. The buttons squash under your finger.
+- Every screen sits on Liquid Vault's own background, a little see-through over it. Pages slide in with their tile
+  flying into the heading, and rows arrive one after another.
+- **Files** hides names that start with a dot unless you turn on Show hidden files; what you can do with a selection
+  is in a glass bar at the bottom.
+- The boot options are in Settings › Vault and shell now; what you set in 0.2.0 is kept.
+
 ## 0.4.0 — 2026-12-04
 
 *Phase 3: the file manager and the Locked folder.*

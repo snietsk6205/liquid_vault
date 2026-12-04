@@ -177,3 +177,31 @@ recommend" (lean, own code); Locked folder behind fingerprint or PIN; hide = Fre
 - No archives or network shares in Files: the Material Files app does those, through the bridge.
 
 **Exact next step**: Med tests 0.4.0 (`TESTING.md` § Phase 3) and sends the report. Then Phase 4 (design).
+
+### Session 4, continued — 2026-12-04 · Phase 3 report, then Phase 4 (release 0.5.0)
+
+**Asked**: "ok i tested and everything seems fine, read the report and if everything is fine continue and tell me
+in what phase are we, are we almost complete, are we good to go to phase 4 the design". Answers to the design
+questions: background **wallpaper colours** (picture and plain in Settings with a live preview), **a colour per
+side**, **thumb-first Home**.
+
+| # | Point | State | What |
+|---|---|---|---|
+| 1 | Phase 3 gate | Passed | D81. Four of six phases done (0–3); Phase 4 built; Phase 5 (launcher integration) is last. |
+| 2 | Settings | Built | One registry (D72): five pages, search with typo forgiveness, changed dots, Reset, Recently changed, Reset every setting (typed RESET), one-file backup (typed REPLACE, D76). The 0.2.0 boot options keep their keys. |
+| 3 | Look | Built | The app's own background (D73), glass on Home's bar, the settings search and the Files bar (D74), a colour per side and Light or dark (D75), live preview on the Look page. |
+| 4 | Motion and Home | Built | Feel, Speed, Haptics drive the kit (D78); thumb-first Home (D77); squishy buttons, staggered rows, tiles flying into headings. |
+| 5 | Files | Built | Hidden files, order, when the Locked folder locks; selection actions in a glass bar (D79). |
+| 6 | Smoothness | Built | Frame meter lines in Diagnostics and the report (D80); the emulator test checks still screens draw nothing and takes screenshots of each new screen. |
+| 7 | Tests | 75 JVM unit tests | Settings registry, search, export/import, backup format, file order. |
+| 8 | Release 0.5.0 | Release commit | The second release of this session. |
+
+**Known limits**
+- The Vault copy keeps its own settings: its few screens (rarely opened) use the default look.
+- Glass bends Liquid Vault's own background, not the cards scrolling under a floating bar (a floating bar hides what
+  is under it); smoothness is judged on the phone only (the emulator draws in software).
+- The ticks follow Android's own touch-vibration setting: off there, no tick here.
+
+**Exact next step**: Med tests 0.5.0 (`TESTING.md` § Phase 4) and sends the report. Then Phase 5 (launcher
+integration), which needs changes in the launcher's repository: Med allows them in a session, or makes them himself.
+

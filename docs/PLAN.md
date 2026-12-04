@@ -11,8 +11,8 @@ what Med tests on the phone is in `TESTING.md`.*
 | 0. Proof (Diagnostics) | **Done.** Phone tests of 0.1.0 and 0.1.1 (results: `DECISIONS.md` D25–D41). Still open, not blocking: B3 (refused app), D1/V2 (destroy, shell create: in Phase 1's test), the cause of "no debugging features" coming and going (D37). |
 | 1. Vault core | **Done.** Phone test of 0.2.0: every step passed but step 12, copying a downloaded app without the shell (D61), fixed in 0.3.0 (D55). Decisions D42–D54, questions Q5–Q6. |
 | 2. Access rules | **Done.** Phone test of 0.3.0 and a week of real use (D63). Decisions D55–D62. |
-| 3. File manager | **Built** (release 0.4.0): Files with Personal, Vault, Locked folder and Raw; copy and move between them; the Locked folder behind Android's own check; its own access rule. **Gate:** Med's test (`TESTING.md` § Phase 3). Decisions D63–D71. |
-| 4. Design | Not started (Phase 0 already uses the kit's settings look) |
+| 3. File manager | **Done.** Phone test of 0.4.0 (D81). Decisions D63–D71. |
+| 4. Design | **Built** (release 0.5.0): settings declared once (search, reset, changed dots, recently changed, one-file backup), the app's own background (wallpaper colours, a picture, plain), glass on what floats, a colour per side, Motion and feel, thumb-first Home, Files options, the frame meter. **Gate:** Med's test (`TESTING.md` § Phase 4). Decisions D72–D80. |
 | 5. Launcher integration | Not started |
 
 ## How the app is built (all phases)
@@ -177,6 +177,13 @@ leaves; apps reach it only with its own access rule, through a second "Liquid Va
 
 Liquid design from the kit: glass on the few floating surfaces, wallpaper colours, WM-Keyboard-style settings with
 search, reset, backup and live previews.
+
+**Built in 0.5.0** (D72–D80), with Med's three choices: the background is **the wallpaper's colours** (a picture or
+plain in Settings, with a live preview), **a colour per side** (Vault purple, personal blue, the rest Material You),
+and a **thumb-first Home** (status at the top, a glass bar with Files, Apps, Pause/Resume and Lock now at the
+bottom). Every option is declared once in `core/common` (`VaultSettings`); Settings (Look, Motion and feel, Files,
+Vault and shell, Backup), its search, the changed dots, Reset, Recently changed and the one-file backup come from
+it. The frame meter measures smoothness on the phone (Diagnostics › Smoothness).
 
 ## Phase 5 — Launcher integration
 

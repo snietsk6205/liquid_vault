@@ -193,8 +193,9 @@ side**, **thumb-first Home**.
 | 4 | Motion and Home | Built | Feel, Speed, Haptics drive the kit (D78); thumb-first Home (D77); squishy buttons, staggered rows, tiles flying into headings. |
 | 5 | Files | Built | Hidden files, order, when the Locked folder locks; selection actions in a glass bar (D79). |
 | 6 | Smoothness | Built | Frame meter lines in Diagnostics and the report (D80); the emulator test checks still screens draw nothing and takes screenshots of each new screen. |
-| 7 | Tests | 75 JVM unit tests | Settings registry, search, export/import, backup format, file order. |
-| 8 | Release 0.5.0 | Release commit | The second release of this session. |
+| 7 | Tests | 75 JVM unit tests | Settings registry, search, export/import, backup format, file order. Emulator runs 27 and 28 passed every Phase 4 check (a still Home and Motion page draw no frames). |
+| 8 | Before release | Fixed | The emulator's screenshots showed "Wallpaper colours" filling its segment (Med's phone is narrower) and the glass bar vanishing on the plain background: choice buttons now widen to their labels and tinted glass has an edge (D82). The test also draws Settings at Med's width (360 dp). |
+| 9 | Release 0.5.0 | Released | The second release of this session: https://github.com/snietsk6205/liquid_vault/releases/tag/v0.5.0 |
 
 **Known limits**
 - The Vault copy keeps its own settings: its few screens (rarely opened) use the default look.

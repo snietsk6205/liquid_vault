@@ -24,9 +24,18 @@ enum class Reach(val label: String) {
     ALL("All files"),
 }
 
+/** How an app reaches the Locked folder through the bridge (Phase 3, D65): never by default. */
+@Serializable
+enum class LockedAccess(val label: String) {
+    NONE("None"),
+    READ("Read-only"),
+    WRITE("Can change files"),
+}
+
 /**
- * The rule for one app on one side ([place]): its own side's files ([own]) and the other side's ([reach], [folders],
- * [write]). An app on both sides has two rules. [folders] are paths inside the other side's storage ("Documents/Work").
+ * The rule for one app on one side ([place]): its own side's files ([own]), the other side's ([reach], [folders],
+ * [write]) and the Locked folder ([locked]). An app on both sides has two rules. [folders] are paths inside the other
+ * side's storage ("Documents/Work").
  */
 @Serializable
 data class AppRule(
@@ -37,9 +46,10 @@ data class AppRule(
     val reach: Reach = Reach.NONE,
     val folders: List<String> = emptyList(),
     val write: Boolean = false,
+    val locked: LockedAccess = LockedAccess.NONE,
 ) {
-    /** A rule that changes nothing: Android decides, nothing across. Such a rule is not kept. */
-    val isDefault: Boolean get() = own == OwnFiles.ANDROID && reach == Reach.NONE
+    /** A rule that changes nothing: Android decides, nothing across, no Locked folder. Such a rule is not kept. */
+    val isDefault: Boolean get() = own == OwnFiles.ANDROID && reach == Reach.NONE && locked == LockedAccess.NONE
 
     /** The other side's files, as this app sees them: "Vault files" for a personal app. */
     val acrossName: String get() = AccessRules.acrossName(place)
@@ -52,7 +62,12 @@ data class AppRule(
             Reach.FOLDERS -> if (folders.isEmpty()) "no folder chosen yet" else "${folders.size} folder${if (folders.size == 1) "" else "s"}, $rw"
             Reach.ALL -> "all, $rw"
         }
-        return "Own side: ${own.label} · $acrossName: $across"
+        val lockedWords = when (locked) {
+            LockedAccess.NONE -> ""
+            LockedAccess.READ -> " · Locked folder: read-only"
+            LockedAccess.WRITE -> " · Locked folder: can change it"
+        }
+        return "Own side: ${own.label} · $acrossName: $across$lockedWords"
     }
 }
 
@@ -113,11 +128,11 @@ enum class Preset(val label: String, val words: String) {
     ;
 
     fun applyTo(rule: AppRule): AppRule = when (this) {
-        NOTHING -> rule.copy(own = OwnFiles.NONE, reach = Reach.NONE, folders = emptyList(), write = false)
+        NOTHING -> rule.copy(own = OwnFiles.NONE, reach = Reach.NONE, folders = emptyList(), write = false, locked = LockedAccess.NONE)
         MEDIA_ONLY -> rule.copy(own = OwnFiles.MEDIA, reach = Reach.NONE, folders = emptyList(), write = false)
         PHOTOS_ACROSS -> rule.copy(own = OwnFiles.MEDIA, reach = Reach.FOLDERS, folders = listOf("DCIM", "Pictures"), write = false)
         FILE_MANAGER -> rule.copy(own = OwnFiles.ALL, reach = Reach.ALL, folders = emptyList(), write = true)
-        RESET -> rule.copy(own = OwnFiles.ANDROID, reach = Reach.NONE, folders = emptyList(), write = false)
+        RESET -> rule.copy(own = OwnFiles.ANDROID, reach = Reach.NONE, folders = emptyList(), write = false, locked = LockedAccess.NONE)
     }
 }
 
@@ -212,6 +227,48 @@ object AccessRules {
             return BridgeDecision.Refused("a shared folder itself cannot be removed or renamed through the bridge")
         }
         return BridgeDecision.Allowed("$pkg: $scope, $rw")
+    }
+
+    /**
+     * Whether [caller], running on [appsPlace], may do [action] on [path] of the Locked folder (Phase 3, D65): only with
+     * its rule's Locked folder access; the system picker browses it when at least one app of its side may, and changes
+     * it where one may change it. The top of the Locked folder itself cannot be changed.
+     */
+    fun decideLocked(
+        rules: List<AppRule>,
+        appsPlace: Place,
+        caller: String?,
+        action: BridgeAction,
+        path: String,
+        ownPackage: String,
+        pickers: Set<String>,
+    ): BridgeDecision {
+        val pkg = caller ?: return BridgeDecision.Refused("Android did not say which app is calling")
+        if (pkg == ownPackage) return BridgeDecision.Allowed("Liquid Vault itself")
+        val clean = StoragePaths.clean(path) ?: return BridgeDecision.Refused("the path leaves the Locked folder")
+        if (action.write && clean.isEmpty()) return BridgeDecision.Refused("the top of the Locked folder cannot be changed through the bridge")
+        val mine = rules.filter { it.place == appsPlace }
+        if (pkg in pickers) {
+            val anyRead = mine.any { it.locked != LockedAccess.NONE }
+            val anyWrite = mine.any { it.locked == LockedAccess.WRITE }
+            return when {
+                !anyRead -> BridgeDecision.Refused("the system picker: no app here may reach the Locked folder")
+                action.write && !anyWrite -> BridgeDecision.Refused("the system picker: no app here may change the Locked folder")
+                else -> BridgeDecision.Allowed("the system picker, ${if (action.write) "changing a file for you" else "browsing for the app you are using"}")
+            }
+        }
+        val rule = ruleFor(rules, pkg, appsPlace)
+        return when {
+            rule == null || rule.locked == LockedAccess.NONE -> BridgeDecision.Refused("$pkg has no access to the Locked folder")
+            action.write && rule.locked != LockedAccess.WRITE -> BridgeDecision.Refused("$pkg may only read the Locked folder")
+            else -> BridgeDecision.Allowed("$pkg: Locked folder, ${if (rule.locked == LockedAccess.WRITE) "can change it" else "read-only"}")
+        }
+    }
+
+    /** Whether any app of [appsPlace] may reach the Locked folder (to read; to change). */
+    fun lockedUnion(rules: List<AppRule>, appsPlace: Place): Pair<Boolean, Boolean> {
+        val mine = rules.filter { it.place == appsPlace }
+        return mine.any { it.locked != LockedAccess.NONE } to mine.any { it.locked == LockedAccess.WRITE }
     }
 
     /**

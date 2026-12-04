@@ -216,6 +216,13 @@ fun HomeScreen(host: Host, tick: Int, open: (Screen) -> Unit, onClose: () -> Uni
                         onClick = { open(Screen.APPS_PERSONAL) },
                     )
                     KitNavRow(
+                        title = "Files",
+                        summary = "Your files, the Vault's and the Locked folder; copy and move between them",
+                        icon = LauncherIcons.Folder,
+                        accent = PersonalBlue,
+                        onClick = { open(Screen.FILES) },
+                    )
+                    KitNavRow(
                         title = "Access rules",
                         summary = "Which files each app may reach, on its side and across",
                         icon = LauncherIcons.Lock,

@@ -39,6 +39,8 @@ class VaultApp : Application() {
                 CoroutineScope(Dispatchers.IO).launch { dev.liquid.vault.rules.RulesStore.pullFromPersonal(app) }
             }
             AppSide.PERSONAL -> {
+                // The shell's staging copies of raw files (Open with, Share) are kept a day (D71).
+                Thread { dev.liquid.vault.files.RawSource.clearOldStaging() }.start()
                 // Actions that wait for the shell run as soon as Shevery connects or allows this app (D46).
                 val app = this
                 val apply = { CoroutineScope(Dispatchers.IO).launch { dev.liquid.vault.control.ActionQueueStore.applyDue(app) }; Unit }

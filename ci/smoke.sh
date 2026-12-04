@@ -167,6 +167,10 @@ expect_perm() {
   if [ "$g" = "$4" ]; then pass "$5 (${3##*.}: granted=$g)"; else fail "$5 (${3##*.}: granted=${g:-?}, expected $4)"; fi
 }
 
+# expect_last <text> <what> / expect_not <text> <what> : the last act's answer has (or has not) the text.
+expect_last() { if printf '%s' "$LAST_ACT" | grep -qF "$1"; then pass "$2"; else fail "$2 (got: $LAST_ACT)"; fi; }
+expect_not() { if printf '%s' "$LAST_ACT" | grep -qF "$1"; then fail "$2 (got: $LAST_ACT)"; else pass "$2"; fi; }
+
 # uri_of <key> : a URI from the last bridge-grant act ("children=<uri> file=<uri>").
 uri_of() { printf '%s' "$LAST_ACT" | grep -oE "$1=[^ ]+" | head -1 | cut -d= -f2-; }
 
@@ -506,6 +510,49 @@ if [ "$PART" = "vault" ]; then
   if on_screen log-screen "Access log" && on_screen log-screen "Refused"; then pass "the Access log screen opens"; else fail "the Access log screen opens"; look log-screen; fi
   adb shell input keyevent KEYCODE_HOME
 
+  section "5c. Phase 3: files across your side, the Vault and the Locked folder"
+  adb shell "mkdir -p '/sdcard/Documents/LV files/inner' && echo 'one' > '/sdcard/Documents/LV files/a.txt' && echo 'two' > '/sdcard/Documents/LV files/inner/b.txt'"
+  run_act 0 files-list OK 30 --es side PERSONAL --es path "Documents/LV files"
+  expect_last "a.txt" "the file manager lists your personal folder"
+  run_act 0 files-mkdir OK 30 --es side VAULT --es path Documents --es name "From personal"
+  run_act 0 files-copy OK 60 --es side PERSONAL --es path "Documents/LV files" --es to VAULT --es dir "Documents/From personal"
+  run_act 0 files-list OK 30 --es side VAULT --es path "Documents/From personal/LV files/inner"
+  expect_last "b.txt" "a folder is copied into the Vault with what is inside"
+  run_act 0 files-copy OK 60 --es side PERSONAL --es path "Documents/LV files/a.txt" --es to VAULT --es dir "Documents/From personal/LV files"
+  run_act 0 files-list OK 30 --es side VAULT --es path "Documents/From personal/LV files"
+  expect_last "a (1).txt" "copying again overwrites nothing (a (1).txt)"
+  run_act 0 files-move OK 60 --es side VAULT --es path "Documents/From personal/LV files/a (1).txt" --es to LOCKED --es dir ""
+  run_act 0 files-list OK 30 --es side LOCKED --es path ""
+  expect_last "a (1).txt" "a Vault file moves into the Locked folder"
+  run_act 0 files-list OK 30 --es side VAULT --es path "Documents/From personal/LV files"
+  expect_not "a (1).txt" "and is gone from the Vault"
+  run_act 0 files-rename OK 30 --es side LOCKED --es path "a (1).txt" --es name secret.txt
+  # An app reaches the Locked folder only with its own rule (D65); a file you share reaches only the app you chose (D70).
+  adb install -r "$OUT/testapp.apk" | tr -d '\r' | tail -1
+  run_act 0 bridge-grant OK 30 --es side personal --es area locked --es pkg "$TPKG" --es folder "" --es file secret.txt
+  L_LIST=$(uri_of children)
+  L_FILE=$(uri_of file)
+  probe 0 list "$L_LIST"
+  expect_probe "an app with no rule for the Locked folder is refused" FAIL "no access to the Locked folder"
+  run_act 0 rule OK 30 --es pkg "$TPKG" --es place personal --es locked READ
+  probe 0 read "$L_FILE"
+  expect_probe "with a read rule it reads the Locked file" OK "one"
+  probe 0 write "$L_FILE" "changed"
+  expect_probe "but may not change it" FAIL "may only read the Locked folder"
+  run_act 0 rule OK 30 --es pkg "$TPKG" --es place personal --es locked NONE
+  run_act 0 files-share OK 30 --es side LOCKED --es path secret.txt --es pkg "$TPKG"
+  S_URI=$(uri_of uri)
+  probe 0 read "$S_URI"
+  expect_probe "a file you share is readable by the app you chose" OK "one"
+  run_act 0 files-delete OK 30 --es side LOCKED --es path secret.txt
+  run_act 0 files-list OK 30 --es side LOCKED --es path ""
+  expect_not "secret.txt" "a deleted file is gone"
+  adb uninstall "$TPKG" | tr -d '\r' | tail -1
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN files >/dev/null 2>&1
+  wait_screen files-screen "Locked" 20
+  if on_screen files-screen "Personal" && on_screen files-screen "Locked" && on_screen files-screen "Raw"; then pass "the Files screen opens"; else fail "the Files screen opens"; look files-screen; fi
+  adb shell input keyevent KEYCODE_HOME
+
   # The reboot comes before pause and resume (0.1.1): run 13 rebooted a second after a resume, and after that boot
   # Android showed "Blocked by work policy" for the Vault copy (its apps had stayed suspended by the platform).
   section "6. Reboot"
@@ -643,6 +690,14 @@ if [ "$PART" = "shell" ]; then
   else
     fail "a test app for a personal app's own files (ci/make_test_apk.sh)"
   fi
+  # Phase 3: raw paths through the shell (D71): an app's Android/data folder, copied out through the staging folder.
+  adb shell appops set --user 0 "$PKG" MANAGE_EXTERNAL_STORAGE allow
+  adb shell "mkdir -p /sdcard/Documents /sdcard/Android/data/com.android.camera2/files && echo 'raw file' > /sdcard/Android/data/com.android.camera2/files/raw.txt"
+  run_act 0 files-list OK 60 --es side RAW --es path /storage/emulated/0/Android/data/com.android.camera2/files
+  expect_last "raw.txt" "the shell lists an app's Android/data folder"
+  run_act 0 files-copy OK 60 --es side RAW --es path /storage/emulated/0/Android/data/com.android.camera2/files/raw.txt --es to PERSONAL --es dir Documents
+  run_act 0 files-list OK 30 --es side PERSONAL --es path Documents
+  expect_last "raw.txt" "a raw file is copied to your personal files"
   COPY=$(vault_launchables | head -1)
   if [ -n "$COPY" ]; then
     note "copying $COPY back into the Vault with the shell, after taking it out"

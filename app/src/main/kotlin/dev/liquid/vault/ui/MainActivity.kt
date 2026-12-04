@@ -91,6 +91,12 @@ class MainActivity : ComponentActivity(), Host {
         refresh.value++
     }
 
+    /** The Locked folder locks again as soon as Liquid Vault leaves the screen (D65). */
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) dev.liquid.vault.files.LockedGate.lock()
+    }
+
     override fun onDestroy() {
         runCatching { unregisterReceiver(profileEvents) }
         super.onDestroy()

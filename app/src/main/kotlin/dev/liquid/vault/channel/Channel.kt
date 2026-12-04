@@ -91,9 +91,12 @@ object Channel {
     }
 
     /** Opens a file of the other side's storage, as the other copy serves it (Phase 2 bridge, D58). */
-    fun openStore(path: String, mode: String): ParcelFileDescriptor? {
+    fun openStore(path: String, mode: String): ParcelFileDescriptor? = openArea("store", path, mode)
+
+    /** Opens a file the other copy serves: "store" (its side's storage) or "locked" (the Locked folder, D65). */
+    fun openArea(area: String, path: String, mode: String): ParcelFileDescriptor? {
         val other = otherUserId() ?: error("there is no other copy")
-        val builder = uriFor(other).buildUpon().appendPath("store")
+        val builder = uriFor(other).buildUpon().appendPath(area)
         path.split('/').filter { it.isNotEmpty() }.forEach { builder.appendPath(it) }
         return Env.app.contentResolver.openFileDescriptor(builder.build(), mode)
     }
@@ -211,12 +214,25 @@ class ChannelProvider : ContentProvider() {
             "storeRename" -> Bundle().apply {
                 putString("path", dev.liquid.vault.bridge.SideStore.rename(extras?.getString("path") ?: "", extras?.getString("name") ?: ""))
             }
+            "storeMove" -> Bundle().apply {
+                putString("path", dev.liquid.vault.bridge.SideStore.move(extras?.getString("path") ?: "", extras?.getString("toDir") ?: ""))
+            }
+            // Phase 3 (D65): the Locked folder, for the Vault copy's bridge, only while a rule lets a Vault app reach it.
+            "lockedList" -> lockedFor(context, write = false).let { dev.liquid.vault.bridge.LockedStore.list(arg ?: "") }
+            "lockedStat" -> lockedFor(context, write = false).let { dev.liquid.vault.bridge.LockedStore.stat(arg ?: "") }
+            "lockedCreate" -> lockedFor(context, write = true).let {
+                Bundle().apply { putString("path", dev.liquid.vault.bridge.LockedStore.create(extras?.getString("parent") ?: "", extras?.getString("name") ?: "", extras?.getString("mime") ?: "application/octet-stream")) }
+            }
+            "lockedDelete" -> lockedFor(context, write = true).let { Bundle().apply { dev.liquid.vault.bridge.LockedStore.delete(arg ?: ""); putBoolean("ok", true) } }
+            "lockedRename" -> lockedFor(context, write = true).let {
+                Bundle().apply { putString("path", dev.liquid.vault.bridge.LockedStore.rename(extras?.getString("path") ?: "", extras?.getString("name") ?: "")) }
+            }
             "rulesSync" -> Bundle().apply { dev.liquid.vault.rules.RulesStore.mirror(context, arg ?: ""); putBoolean("ok", true) }
             "rulesGet" -> Bundle().apply { putString("json", dev.liquid.vault.rules.RulesStore.json(context)) }
             "vaultOwnFiles" -> dev.liquid.vault.rules.OwnFilesControl.applyInVault(context, extras?.getString("pkg") ?: "", dev.liquid.vault.core.common.OwnFiles.valueOf(arg ?: ""))
             "accessLog" -> Bundle().apply { putStringArrayList("lines", ArrayList(AccessLog.jsonLines())) }
             "appAsks" -> dev.liquid.vault.rules.OwnFilesControl.asks(context, arg ?: "")
-            "bridgeGrant" -> dev.liquid.vault.bridge.BridgeGrants.grant(context, extras?.getString("pkg") ?: "", arg ?: "", extras?.getString("file"))
+            "bridgeGrant" -> dev.liquid.vault.bridge.BridgeGrants.grant(context, extras?.getString("pkg") ?: "", arg ?: "", extras?.getString("file"), extras?.getString("area"))
             // Phase 1: the personal copy asks the Vault's owner (VaultService checks it runs in the Vault copy).
             "vaultApps" -> dev.liquid.vault.vault.VaultService.apps(context)
             "vaultAppAction" -> dev.liquid.vault.vault.VaultService.appAction(context, arg ?: "", extras?.getString("pkg") ?: "")
@@ -254,6 +270,13 @@ class ChannelProvider : ContentProvider() {
         }
     }
 
+    /** The personal copy serves the Locked folder to the Vault copy only while a rule lets a Vault app reach it. */
+    private fun lockedFor(context: Context, write: Boolean) {
+        if (Env.isVaultSide) throw IllegalStateException("the Locked folder is on the personal side")
+        val (read, change) = dev.liquid.vault.core.common.AccessRules.lockedUnion(dev.liquid.vault.rules.RulesStore.rules(context), dev.liquid.vault.core.common.Place.VAULT)
+        if (!read || (write && !change)) throw SecurityException("no Vault app may ${if (write) "change" else "reach"} the Locked folder")
+    }
+
     private fun ping(context: Context): Bundle = Bundle().apply {
         putString("side", Env.side().id)
         putInt("user", Env.myUserId)
@@ -272,6 +295,11 @@ class ChannelProvider : ContentProvider() {
         val segments = uri.pathSegments
         // Phase 2: this side's storage for the other copy's bridge, in any mode the bridge allowed (D58).
         if (segments.firstOrNull() == "store") return dev.liquid.vault.bridge.SideStore.open(segments.drop(1).joinToString("/"), mode)
+        // Phase 3: the Locked folder, for the Vault copy's bridge, as far as the rules let Vault apps reach it (D65).
+        if (segments.firstOrNull() == "locked") {
+            lockedFor(context, write = mode != "r")
+            return dev.liquid.vault.bridge.LockedStore.open(segments.drop(1).joinToString("/"), mode)
+        }
         require(segments.firstOrNull() == "test") { "only the test folder is served" }
         val relative = segments.drop(1).joinToString("/")
         if (mode != "r") {

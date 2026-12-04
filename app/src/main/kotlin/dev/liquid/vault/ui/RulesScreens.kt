@@ -56,6 +56,7 @@ import dev.liquid.vault.core.common.AccessEntry
 import dev.liquid.vault.core.common.AccessRules
 import dev.liquid.vault.core.common.AppRecord
 import dev.liquid.vault.core.common.AppRule
+import dev.liquid.vault.core.common.LockedAccess
 import dev.liquid.vault.core.common.OwnFiles
 import dev.liquid.vault.core.common.Place
 import dev.liquid.vault.core.common.Preset
@@ -222,7 +223,7 @@ private fun ruleRows(apps: List<AppRecord>, rules: List<AppRule>, place: Place, 
 
 /** The personal copy needs All files on the personal side to serve your personal files to Vault apps (D58). */
 @Composable
-private fun PersonalAllFilesCard(context: Context, onChanged: () -> Unit) {
+internal fun PersonalAllFilesCard(context: Context, onChanged: () -> Unit) {
     val scope = rememberCoroutineScope()
     InfoCard(
         title = "Vault apps cannot see your personal files yet",
@@ -358,6 +359,21 @@ private fun RuleEditor(app: AppRecord, saved: AppRule?, onBack: () -> Unit) {
                 enabled = !busy,
             ) { save(rule.copy(write = it)) }
         }
+
+        KitSection("The Locked folder, through Liquid Vault")
+        KitSegments(labels = listOf("None", "Read", "Change"), selected = LockedAccess.entries.indexOf(rule.locked)) { i ->
+            if (!busy) save(rule.copy(locked = LockedAccess.entries[i]))
+        }
+        Text(
+            when (rule.locked) {
+                LockedAccess.NONE -> "It cannot see the Locked folder (no app can, unless you allow it here)."
+                LockedAccess.READ -> "It sees the Locked folder in the \"Liquid Vault\" place of the file picker and may open its files, any time, without your fingerprint."
+                LockedAccess.WRITE -> "It sees the Locked folder in the file picker and may change, add and delete files there, any time, without your fingerprint."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 32.dp, vertical = 4.dp),
+        )
         Spacer(Modifier.height(24.dp))
     }
 

@@ -152,16 +152,20 @@ class AutomationActivity : ComponentActivity(), Host {
                             reach = Reach.valueOf(extras.getString("reach") ?: "NONE"),
                             folders = extras.getString("folders")?.split('|')?.filter { it.isNotBlank() } ?: emptyList(),
                             write = extras.getString("write") == "true",
+                            locked = dev.liquid.vault.core.common.LockedAccess.valueOf(extras.getString("locked") ?: "NONE"),
                         )
                         RulesStore.put(this@AutomationActivity, rule)
                     }
+                    // Phase 3 (D64): the file manager's own operations, as the Files screen does them.
+                    "files-list", "files-mkdir", "files-copy", "files-move", "files-rename", "files-delete", "files-share" -> withContext(Dispatchers.IO) { files(act, extras) }
                     "bridge-grant" -> {
                         val folder = extras.getString("folder") ?: ""
                         val file = extras.getString("file")
+                        val area = extras.getString("area")
                         val b = if (extras.getString("side") == "vault") {
-                            withContext(Dispatchers.IO) { Channel.call("bridgeGrant", folder, Bundle().apply { putString("pkg", pkg); putString("file", file) }) }
+                            withContext(Dispatchers.IO) { Channel.call("bridgeGrant", folder, Bundle().apply { putString("pkg", pkg); putString("file", file); putString("area", area) }) }
                         } else {
-                            BridgeGrants.grant(this@AutomationActivity, pkg ?: "", folder, file)
+                            BridgeGrants.grant(this@AutomationActivity, pkg ?: "", folder, file, area)
                         }
                         b?.let { Outcome(true, "children=${it.getString("children")} file=${it.getString("file")}") } ?: Outcome(false, "no answer")
                     }
@@ -177,6 +181,30 @@ class AutomationActivity : ComponentActivity(), Host {
             }.getOrElse { Outcome(false, it.message ?: it.javaClass.simpleName) }
             Log.i(VaultApp.LOG_TAG, "AUTOMATION-ACT u${Env.myUserId} $act ${if (outcome.ok) "OK" else "FAIL"} — ${outcome.message}")
             finish()
+        }
+    }
+
+    /** The file manager's operations for the emulator test: "side" and "path" name the item; "to" and "dir" the target. */
+    private suspend fun files(act: String, extras: Bundle): Outcome {
+        val side = dev.liquid.vault.core.common.FileSide.valueOf(extras.getString("side") ?: "PERSONAL")
+        val path = extras.getString("path") ?: ""
+        val src = dev.liquid.vault.files.FileSources.of(side)
+        return when (act) {
+            "files-list" -> src.list(path).let { items -> Outcome(true, "${items.size} items: ${items.joinToString { it.name }}") }
+            "files-mkdir" -> Outcome(true, "made ${src.mkdir(path, extras.getString("name") ?: "")}")
+            "files-rename" -> Outcome(true, "renamed to ${src.rename(path, extras.getString("name") ?: "")}")
+            "files-delete" -> { src.delete(path); Outcome(true, "deleted $path") }
+            "files-share" -> {
+                val item = src.stat(path) ?: return Outcome(false, "$path is not there")
+                val uri = dev.liquid.vault.files.Shares.offer(this, side, item)
+                grantUriPermission(extras.getString("pkg") ?: "", uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                Outcome(true, "uri=$uri")
+            }
+            else -> {
+                val item = src.stat(path) ?: return Outcome(false, "$path is not there")
+                val to = dev.liquid.vault.core.common.FileSide.valueOf(extras.getString("to") ?: "VAULT")
+                dev.liquid.vault.files.Transfers.run(dev.liquid.vault.files.TransferJob(side, listOf(item), to, extras.getString("dir") ?: "", move = act == "files-move"))
+            }
         }
     }
 }

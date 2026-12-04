@@ -154,6 +154,25 @@ object ShellCommands {
 
     fun ownFilesDone(output: String): Boolean = output.lineSequence().any { it.trim().startsWith("ok all-files") }
 
+    // Phase 3 (D71): raw paths, given as arguments (never through a shell line), after RawPaths.clean.
+    private fun raw(path: String): String = requireNotNull(RawPaths.clean(path)?.takeIf { it == path }) { "not a clean absolute path: $path" }
+
+    private fun changeableRaw(path: String): String = raw(path).also { require(RawPaths.changeable(it)) { "too close to the top to change: $path" } }
+
+    fun rawList(dir: String): List<String> = listOf("find", raw(dir), "-mindepth", "1", "-maxdepth", "1", "-exec", "stat", "-c", "%n|%s|%Y|%F", "{}", "+")
+
+    fun rawStat(path: String): List<String> = listOf("stat", "-c", "%n|%s|%Y|%F", raw(path))
+
+    /** Copies a file or folder; the target must not exist yet (the file manager picks a free name first). */
+    fun rawCopy(from: String, to: String): List<String> = listOf("cp", "-r", raw(from), raw(to))
+
+    fun rawMove(from: String, to: String): List<String> = listOf("mv", changeableRaw(from), raw(to))
+
+    fun rawMkdir(path: String): List<String> = listOf("mkdir", raw(path))
+
+    /** Removes a file or a folder with all inside it. Only deep paths (RawPaths.changeable), after a typed confirmation. */
+    fun rawRemove(path: String): List<String> = listOf("rm", "-rf", changeableRaw(path))
+
     const val MANAGE_EXTERNAL_STORAGE = "android.permission.MANAGE_EXTERNAL_STORAGE"
 
     /**

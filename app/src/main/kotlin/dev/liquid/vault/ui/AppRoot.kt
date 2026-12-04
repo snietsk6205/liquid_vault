@@ -35,7 +35,8 @@ enum class Screen(val key: String) {
     WHATS_NEW("whats-new"),
     VAULT_COPY("vault-copy"),
     RULES("rules"),
-    ACCESS_LOG("access-log");
+    ACCESS_LOG("access-log"),
+    FILES("files");
 
     companion object {
         fun of(key: String?): Screen? = entries.firstOrNull { it.key == key }
@@ -86,6 +87,7 @@ fun AppRoot(host: Host, refresh: StateFlow<Int>, navigate: Flow<String>, onFinis
             Screen.VAULT_COPY -> VaultCopyScreen(host, open = ::push, onClose = ::pop)
             Screen.RULES -> AccessRulesScreen(host, tick, open = ::push, onBack = ::pop)
             Screen.ACCESS_LOG -> AccessLogScreen(onBack = ::pop)
+            Screen.FILES -> FilesScreen(host, tick, onBack = ::pop)
         }
     }
 }

@@ -3,6 +3,7 @@
   "id": "vault",
   "name": "Liquid Vault",
   "kind": "Android app",
+  "design": "citadel",
   "repo": "snietsk6205/liquid_vault",
   "status": "Phase 4 (design), release 0.6.0",
   "package_path": "dev/liquid/vault",

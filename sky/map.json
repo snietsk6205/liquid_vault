@@ -9,6 +9,9 @@
   "package_path": "dev/liquid/vault",
   "links": []
  },
+ "ignore": [
+  "ci"
+ ],
  "levels": [
   "Android system",
   "Data",

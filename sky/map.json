@@ -1,0 +1,649 @@
+{
+ "project": {
+  "id": "vault",
+  "name": "Liquid Vault",
+  "kind": "Android app",
+  "repo": "snietsk6205/liquid_vault",
+  "status": "Phase 4 (design), release 0.6.0",
+  "package_path": "dev/liquid/vault",
+  "links": []
+ },
+ "levels": [
+  "Android system",
+  "Data",
+  "Logic",
+  "Screens"
+ ],
+ "pieces": [
+  {
+   "id": "sys_dpm",
+   "level": 0,
+   "name": "Device policy",
+   "short": "Device policy",
+   "what": "Android's profile-owner powers: create and run the Vault, freeze apps, set rules that survive reboots.",
+   "system": "Device policy (profile owner)",
+   "area": "core"
+  },
+  {
+   "id": "sys_shell",
+   "level": 0,
+   "name": "Shevery shell",
+   "short": "Shevery",
+   "what": "Shell access through Shevery (Shizuku API), only where the owner cannot act.",
+   "system": "Shizuku / Shevery shell",
+   "area": "shell"
+  },
+  {
+   "id": "sys_pm",
+   "level": 0,
+   "name": "Package manager",
+   "short": "Packages",
+   "what": "Android's app list and installer, on both sides.",
+   "system": "Package manager",
+   "area": "apps"
+  },
+  {
+   "id": "sys_users",
+   "level": 0,
+   "name": "Users and quiet mode",
+   "short": "Users",
+   "what": "The two users (you and the Vault) and pausing the Vault.",
+   "system": "User manager / quiet mode",
+   "area": "core"
+  },
+  {
+   "id": "sys_saf",
+   "level": 0,
+   "name": "System file picker",
+   "short": "File picker",
+   "what": "The documents provider that the system file picker opens: how other apps reach the bridge.",
+   "system": "Documents provider (SAF)",
+   "area": "files"
+  },
+  {
+   "id": "sys_bio",
+   "level": 0,
+   "name": "Fingerprint",
+   "short": "Fingerprint",
+   "what": "Biometric prompt that guards the Locked folder.",
+   "system": "Biometrics",
+   "area": "files"
+  },
+  {
+   "id": "sys_boot",
+   "level": 0,
+   "name": "Boot signal",
+   "short": "Boot",
+   "what": "Android tells the app the phone has started.",
+   "system": "Boot broadcasts",
+   "area": "shell"
+  },
+  {
+   "id": "d_settings",
+   "level": 1,
+   "name": "Settings",
+   "short": "Settings",
+   "what": "All your options, saved and read everywhere.",
+   "files": [
+    "core/common/Settings.kt",
+    "settings/SettingsStore.kt"
+   ],
+   "area": "look"
+  },
+  {
+   "id": "d_rules",
+   "level": 1,
+   "name": "Access rules",
+   "short": "Rules",
+   "what": "Who may reach which side and folder, read-only or read-write, plus the copy rules.",
+   "files": [
+    "core/common/AccessRules.kt",
+    "core/common/BridgeRules.kt",
+    "core/common/CopyRules.kt",
+    "rules/RulesStore.kt"
+   ],
+   "area": "files"
+  },
+  {
+   "id": "d_queue",
+   "level": 1,
+   "name": "Action queue",
+   "short": "Queue",
+   "what": "Actions on personal apps waiting for the shell to come back.",
+   "files": [
+    "core/common/ActionQueue.kt"
+   ],
+   "area": "apps"
+  },
+  {
+   "id": "d_sides",
+   "level": 1,
+   "name": "Side folders",
+   "short": "Side folders",
+   "what": "Each side's folders as the bridge and file engine see them.",
+   "files": [
+    "bridge/SideStore.kt",
+    "core/common/Files.kt"
+   ],
+   "area": "files"
+  },
+  {
+   "id": "d_apps",
+   "level": 1,
+   "name": "App records",
+   "short": "App records",
+   "what": "The shared description of an app on either side.",
+   "files": [
+    "core/common/Apps.kt"
+   ],
+   "area": "apps",
+   "utility": true
+  },
+  {
+   "id": "d_backup",
+   "level": 1,
+   "name": "Backup",
+   "short": "Backup",
+   "what": "One-file backup of settings and rules.",
+   "files": [
+    "core/common/Backup.kt"
+   ],
+   "area": "look"
+  },
+  {
+   "id": "d_logs",
+   "level": 1,
+   "name": "Logs and checks",
+   "short": "Logs",
+   "what": "Check results, debug log, access log and reports.",
+   "files": [
+    "core/common/DebugLog.kt",
+    "core/common/Checks.kt",
+    "core/common/Report.kt",
+    "diag/Store.kt",
+    "diag/LogFile.kt",
+    "core/common/Changelog.kt"
+   ],
+   "area": "diag",
+   "utility": true
+  },
+  {
+   "id": "l_admin",
+   "level": 2,
+   "name": "Profile owner",
+   "short": "Owner",
+   "what": "Creates the Vault and holds its owner role; also starts the app on each side.",
+   "files": [
+    "admin/Admin.kt",
+    "admin/ShellAccess.kt",
+    "Env.kt",
+    "VaultApp.kt",
+    "SideComponents.kt"
+   ],
+   "area": "core"
+  },
+  {
+   "id": "l_shell",
+   "level": 2,
+   "name": "Shell runner",
+   "short": "Shell",
+   "what": "Runs shell commands through Shevery and the storage operations that need it.",
+   "files": [
+    "shell/Shell.kt",
+    "shell/ShellDoors.kt",
+    "core/common/ShellCommands.kt",
+    "core/common/StorageOps.kt"
+   ],
+   "area": "shell"
+  },
+  {
+   "id": "l_channel",
+   "level": 2,
+   "name": "Channel between sides",
+   "short": "Channel",
+   "what": "The line between the personal copy and the Vault copy; works after reboot with no shell.",
+   "files": [
+    "channel/Channel.kt"
+   ],
+   "area": "core"
+  },
+  {
+   "id": "l_service",
+   "level": 2,
+   "name": "Vault service",
+   "short": "Vault service",
+   "what": "The Vault copy answering requests: list, freeze or suspend Vault apps, VPN, lock.",
+   "files": [
+    "vault/VaultService.kt",
+    "vault/VaultActionActivity.kt"
+   ],
+   "area": "core"
+  },
+  {
+   "id": "l_vaultctl",
+   "level": 2,
+   "name": "Vault control",
+   "short": "Control",
+   "what": "The personal copy's remote for the Vault: asks the Vault service through the channel.",
+   "files": [
+    "control/VaultControl.kt"
+   ],
+   "area": "core"
+  },
+  {
+   "id": "l_apps",
+   "level": 2,
+   "name": "App actions",
+   "short": "App actions",
+   "what": "Copy into the Vault, remove, open apps; personal-side actions wait in the queue.",
+   "files": [
+    "control/VaultApps.kt",
+    "control/PersonalSide.kt"
+   ],
+   "area": "apps"
+  },
+  {
+   "id": "l_clone",
+   "level": 2,
+   "name": "Cloner",
+   "short": "Cloner",
+   "what": "Installs a personal app into the Vault without the shell (owner or installer session).",
+   "files": [
+    "clone/Clone.kt"
+   ],
+   "area": "apps"
+  },
+  {
+   "id": "l_bridge",
+   "level": 2,
+   "name": "The bridge",
+   "short": "Bridge",
+   "what": "The documents provider that lets allowed apps open folders of the other side, and logs every access.",
+   "files": [
+    "bridge/Bridge.kt"
+   ],
+   "area": "files"
+  },
+  {
+   "id": "l_own",
+   "level": 2,
+   "name": "Own-files control",
+   "short": "Own files",
+   "what": "Applies each app's own-files access through owner policy.",
+   "files": [
+    "rules/OwnFilesControl.kt"
+   ],
+   "area": "files"
+  },
+  {
+   "id": "l_files",
+   "level": 2,
+   "name": "File engine",
+   "short": "File engine",
+   "what": "Places, copies and moves between your files, the Vault, the Locked folder and raw paths.",
+   "files": [
+    "files/Sources.kt",
+    "files/Transfers.kt",
+    "files/Shares.kt"
+   ],
+   "area": "files"
+  },
+  {
+   "id": "l_boot",
+   "level": 2,
+   "name": "Boot actions",
+   "short": "Boot actions",
+   "what": "After a restart: wireless debugging back on and a reminder to start Shevery.",
+   "files": [
+    "boot/BootActions.kt",
+    "boot/BootReceiver.kt"
+   ],
+   "area": "shell"
+  },
+  {
+   "id": "l_diag",
+   "level": 2,
+   "name": "Diagnostics runner",
+   "short": "Diagnostics",
+   "what": "Runs the PASS/FAIL checks and builds the report.",
+   "files": [
+    "diag/Runner.kt",
+    "diag/Reports.kt",
+    "core/common/PhaseZero.kt"
+   ],
+   "area": "diag"
+  },
+  {
+   "id": "l_auto",
+   "level": 2,
+   "name": "Automation entry",
+   "short": "Automation",
+   "what": "Lets other tools trigger Vault actions.",
+   "files": [
+    "automation/AutomationActivity.kt"
+   ],
+   "area": "core"
+  },
+  {
+   "id": "s_frame",
+   "level": 3,
+   "name": "App frame",
+   "short": "Frame",
+   "what": "The main activity, navigation and the wallpaper background.",
+   "files": [
+    "ui/MainActivity.kt",
+    "ui/AppRoot.kt",
+    "ui/Background.kt",
+    "ui/Common.kt"
+   ],
+   "area": "look"
+  },
+  {
+   "id": "s_home",
+   "level": 3,
+   "name": "Home screen",
+   "short": "Home",
+   "what": "Thumb-first home: status pill at the top, your buttons at the bottom.",
+   "files": [
+    "ui/HomeScreen.kt"
+   ],
+   "area": "look"
+  },
+  {
+   "id": "s_pills",
+   "level": 3,
+   "name": "Pills",
+   "short": "Pills",
+   "what": "The top status pill and the bottom pill you rearrange.",
+   "files": [
+    "ui/Pills.kt"
+   ],
+   "area": "look"
+  },
+  {
+   "id": "s_apps",
+   "level": 3,
+   "name": "Apps screen",
+   "short": "Apps",
+   "what": "Apps of both sides: copy, freeze, suspend, remove.",
+   "files": [
+    "ui/AppsScreen.kt"
+   ],
+   "area": "apps"
+  },
+  {
+   "id": "s_files",
+   "level": 3,
+   "name": "Files screen",
+   "short": "Files",
+   "what": "The file manager: your files, the Vault, the Locked folder, raw paths.",
+   "files": [
+    "ui/FilesScreen.kt"
+   ],
+   "area": "files"
+  },
+  {
+   "id": "s_rules",
+   "level": 3,
+   "name": "Rules screens",
+   "short": "Rules UI",
+   "what": "Set each app's access to its own and the other side's files.",
+   "files": [
+    "ui/RulesScreens.kt"
+   ],
+   "area": "files"
+  },
+  {
+   "id": "s_settings",
+   "level": 3,
+   "name": "Settings screens",
+   "short": "Settings UI",
+   "what": "Look, pills, motion and feel, Files, boot options, backup.",
+   "files": [
+    "ui/SettingsScreens.kt"
+   ],
+   "area": "look"
+  },
+  {
+   "id": "s_diag",
+   "level": 3,
+   "name": "Diagnostics screen",
+   "short": "Diag UI",
+   "what": "PASS/FAIL list with Copy report.",
+   "files": [
+    "ui/DiagnosticsScreen.kt"
+   ],
+   "area": "diag"
+  },
+  {
+   "id": "s_more",
+   "level": 3,
+   "name": "More screens",
+   "short": "More",
+   "what": "What's new and other small pages.",
+   "files": [
+    "ui/MoreScreens.kt"
+   ],
+   "area": "look"
+  },
+  {
+   "id": "s_kit",
+   "level": 3,
+   "name": "Liquid design kit",
+   "short": "Design kit",
+   "what": "Glass, liquid shader, motion, press feel and the settings kit shared by every screen.",
+   "files": [
+    "core/designsystem/Components.kt",
+    "core/designsystem/Feel.kt",
+    "core/designsystem/FrameMeter.kt",
+    "core/designsystem/Glass.kt",
+    "core/designsystem/LiquidShader.kt",
+    "core/designsystem/Motion.kt",
+    "core/designsystem/PressFeel.kt",
+    "core/designsystem/SettingsKit.kt",
+    "core/designsystem/Stagger.kt",
+    "core/designsystem/Theme.kt"
+   ],
+   "area": "look",
+   "utility": true
+  }
+ ],
+ "features": [
+  {
+   "name": "Copy an app into the Vault",
+   "steps": [
+    [
+     "s_apps",
+     "l_apps"
+    ],
+    [
+     "l_apps",
+     "l_shell"
+    ],
+    [
+     "l_shell",
+     "sys_shell"
+    ],
+    [
+     "l_apps",
+     "l_clone"
+    ],
+    [
+     "l_clone",
+     "sys_pm"
+    ]
+   ],
+   "say": [
+    "You pick an app in the Apps screen",
+    "App actions try the quickest way first",
+    "The shell copies it silently if Shevery is on",
+    "Otherwise the Cloner takes over",
+    "It installs the app's files into the Vault"
+   ]
+  },
+  {
+   "name": "Freeze a Vault app",
+   "steps": [
+    [
+     "s_apps",
+     "l_vaultctl"
+    ],
+    [
+     "l_vaultctl",
+     "l_channel"
+    ],
+    [
+     "l_channel",
+     "l_service"
+    ],
+    [
+     "l_service",
+     "sys_dpm"
+    ]
+   ],
+   "say": [
+    "You tap Freeze on a Vault app",
+    "Vault control sends the request",
+    "It crosses the channel to the Vault copy",
+    "The Vault service freezes it with owner policy"
+   ]
+  },
+  {
+   "name": "Open a Vault folder from a personal app",
+   "steps": [
+    [
+     "sys_saf",
+     "l_bridge"
+    ],
+    [
+     "l_bridge",
+     "d_rules"
+    ],
+    [
+     "l_bridge",
+     "d_sides"
+    ],
+    [
+     "l_bridge",
+     "d_logs"
+    ]
+   ],
+   "say": [
+    "An app opens the system file picker",
+    "The bridge answers for the Vault's folders",
+    "It checks that app's access rules",
+    "It serves only the allowed folder",
+    "Every access is written to the log"
+   ]
+  },
+  {
+   "name": "Act on a personal app with the shell off",
+   "steps": [
+    [
+     "s_apps",
+     "l_apps"
+    ],
+    [
+     "l_apps",
+     "d_queue"
+    ],
+    [
+     "l_apps",
+     "l_shell"
+    ],
+    [
+     "l_shell",
+     "sys_shell"
+    ]
+   ],
+   "say": [
+    "You ask to freeze a personal app",
+    "App actions see the shell is off",
+    "The action waits in the queue",
+    "When Shevery connects, the shell applies it"
+   ]
+  },
+  {
+   "name": "Copy files between sides",
+   "steps": [
+    [
+     "s_files",
+     "l_files"
+    ],
+    [
+     "l_files",
+     "d_sides"
+    ],
+    [
+     "l_files",
+     "l_channel"
+    ],
+    [
+     "l_files",
+     "l_shell"
+    ]
+   ],
+   "say": [
+    "You copy files in the Files screen",
+    "The file engine finds both places",
+    "Vault files travel through the channel",
+    "Raw paths go through the shell"
+   ]
+  },
+  {
+   "name": "After a restart",
+   "steps": [
+    [
+     "sys_boot",
+     "l_boot"
+    ],
+    [
+     "l_boot",
+     "d_settings"
+    ],
+    [
+     "l_boot",
+     "l_shell"
+    ]
+   ],
+   "say": [
+    "The phone finishes starting",
+    "Boot actions wake up",
+    "They read your boot options",
+    "They turn wireless debugging on for Shevery"
+   ]
+  }
+ ],
+ "areas": [
+  {
+   "id": "core",
+   "name": "Vault core",
+   "color": "#c4553b"
+  },
+  {
+   "id": "apps",
+   "name": "Apps",
+   "color": "#d49a2a"
+  },
+  {
+   "id": "shell",
+   "name": "Shell",
+   "color": "#6a9a4a"
+  },
+  {
+   "id": "files",
+   "name": "Files & bridge",
+   "color": "#3f7fbf"
+  },
+  {
+   "id": "look",
+   "name": "Settings & look",
+   "color": "#9a5aa8"
+  },
+  {
+   "id": "diag",
+   "name": "Diagnostics",
+   "color": "#3a9a9a"
+  }
+ ]
+}

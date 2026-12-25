@@ -4,7 +4,7 @@ One section per phase gate. Do the steps in order; each says what you should see
 (fish shell) with the phone on USB (or wireless) debugging; everything else is taps. When you are done, send me the
 report (the last step of each section) and anything that surprised you (a screenshot helps).
 
-## 0.7.0 — Refused apps, twins, sending, the wave (not released yet)
+## 0.7.0 — Refused apps, twins, sending, the wave (release 0.7.0)
 
 About 20 minutes, with your Vault as it is. Note the step number if something looks or feels different.
 

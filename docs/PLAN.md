@@ -13,7 +13,7 @@ what Med tests on the phone is in `TESTING.md`.*
 | 2. Access rules | **Done.** Phone test of 0.3.0 and a week of real use (D63). Decisions D55–D62. |
 | 3. File manager | **Done.** Phone test of 0.4.0 (D81). Decisions D63–D71. |
 | 4. Design | **Built** (0.5.0, then 0.6.0). 0.5.0 passed on the phone (D89): settings declared once (search, reset, changed dots, recently changed, one-file backup), the app's own background, glass on what floats, a colour per side, Motion and feel, Files options, the frame meter. Med's review asked for floating pills: 0.6.0 (D83–D88). **Gate:** Med's test of 0.6.0 (`TESTING.md` § 0.6.0). Decisions D72–D89. |
-| 5. Launcher integration | **The Vault's half is built** (0.7.0, not released): the launcher's door (D90, `docs/LAUNCHER_API.md`). The launcher's half needs Med's permission to change its repository. 0.7.0 also has what the 0.6.0 report asked for: refused apps, twin folders, Send to the Vault, reports without file names, the tile, several apps at once, the wave (D91–D98). **Gate:** Med's test (`TESTING.md` § 0.7.0). |
+| 5. Launcher integration | **The Vault's half is built** (release 0.7.0): the launcher's door (D90, `docs/LAUNCHER_API.md`). Med allowed the launcher's half on 2026-12-25; it is being built in the launcher's repository. 0.7.0 also has what the 0.6.0 report asked for: refused apps, twin folders, Send to the Vault, reports without file names, the tile, several apps at once, the wave (D91–D98). **Gate:** Med's test (`TESTING.md` § 0.7.0). |
 
 ## How the app is built (all phases)
 

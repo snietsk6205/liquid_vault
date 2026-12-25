@@ -258,7 +258,7 @@ reports without file names (D94), tile and shortcuts (D95), the wave (D96), the 
 (D98), `ci/cloud-setup.sh`, `sky/map.json`.
 
 **Level reached**: unit tests for the rules (`SevenTest`); emulator checks were added to `ci/smoke.sh` for asks, twins,
-sending, the door and reports (see the run of this branch for their result). Not tested by any machine: the
+sending, the door and reports (all 278 checks of run 51697563201 passed). Not tested by any machine: the
 notification's buttons, the tile, the shortcuts, selecting several apps, and how the wave looks and feels.
 
 **Known limits**
@@ -267,5 +267,7 @@ notification's buttons, the tile, the shortcuts, selecting several apps, and how
 - Whether the cheaper glass helps is unknown until the next report.
 - The Sky Atlas vault and `sky-sync` are on Med's PC, which was not connected: no session note was written there.
 
-**Exact next step**: Med says whether to release 0.7.0, tests it (`TESTING.md` § 0.7.0), and says whether a session may
-change the launcher for its half of Phase 5.
+**Then Med said**: "yes release 0.7.0 and add the launcher half too." So 0.7.0 is released from this branch, and the
+launcher's half is built in its own repository, on its own branch.
+
+**Exact next step**: Med tests 0.7.0 (`TESTING.md` § 0.7.0) and sends the report.

@@ -5,7 +5,7 @@
   "kind": "Android app",
   "design": "citadel",
   "repo": "snietsk6205/liquid_vault",
-  "status": "Phase 5 (launcher integration, the Vault half), 0.7.0 not released",
+  "status": "Phase 5 (launcher integration, the Vault half), release 0.7.0",
   "package_path": "dev/liquid/vault",
   "links": []
  },

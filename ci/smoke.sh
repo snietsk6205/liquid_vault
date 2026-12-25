@@ -436,6 +436,16 @@ if [ "$PART" = "vault" ]; then
   B_FILE=$(uri_of file)
   probe 0 list "$B_LIST"
   expect_probe "a personal app with no rule is refused the Vault's files" FAIL "Liquid Vault refused"
+  # 0.7.0: the refusal is a question (D91); one answer makes the rule, and the app gets in.
+  sleep 1
+  run_act 0 asks OK 20
+  expect_last "$TPKG PERSONAL" "a refused personal app is kept as a question"
+  run_act 0 ask-allow OK 30 --es pkg "$TPKG"
+  probe 0 list "$B_LIST"
+  expect_probe "after Allow it lists the folder it asked for" OK "hello.txt"
+  probe 0 write "$B_FILE" "changed by an app"
+  expect_probe "Allow reading does not let it change files" FAIL "may only read"
+  run_act 0 rule OK 30 --es pkg "$TPKG" --es place personal --es reach NONE
   run_act 0 rule OK 30 --es pkg "$TPKG" --es place personal --es reach FOLDERS --es folders "Documents/Liquid Vault test"
   probe 0 list "$B_LIST"
   expect_probe "with a folder rule it lists that Vault folder" OK "hello.txt"
@@ -459,6 +469,13 @@ if [ "$PART" = "vault" ]; then
   V_FILE=$(uri_of file)
   probe "$VU" list "$V_LIST"
   expect_probe "a Vault app with no rule is refused your personal files" FAIL "Liquid Vault refused"
+  sleep 2
+  run_act 0 asks OK 20
+  expect_last "$TPKG VAULT" "a refusal in the Vault reaches the personal copy as a question"
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN home >/dev/null 2>&1
+  wait_screen home-asks "Not now" 20 exact
+  if on_screen home-asks "Not now" exact && on_screen home-asks "Never" exact; then pass "Home asks about the refused app"; else fail "Home asks about the refused app"; look home-asks; fi
+  peek home-asks
   run_act 0 rule OK 30 --es pkg "$TPKG" --es place vault --es reach ALL
   probe "$VU" list "$V_LIST"
   expect_probe "with an all-files rule it lists the personal folder" OK "hello.txt"
@@ -541,6 +558,54 @@ if [ "$PART" = "vault" ]; then
   run_act 0 files-list OK 30 --es side LOCKED --es path ""
   expect_not "secret.txt" "a deleted file is gone"
   adb uninstall "$TPKG" | tr -d '\r' | tail -1
+  run_act 0 asks OK 20 --es do clear
+  expect_last "0 open" "answered questions are gone"
+
+  # 0.7.0: a twin folder (D92): new, the same, newer (the older one steps aside), and nothing deleted.
+  run_act 0 twin OK 60 --es dir "Documents/LV files" --es todir "Documents/LV twin"
+  expect_last "2 new brought over" "a twin folder starts as a whole copy"
+  run_act 0 twin OK 60 --es dir "Documents/LV files" --es todir "Documents/LV twin"
+  expect_last "all 2 the same already" "a second time brings nothing"
+  sleep 4
+  adb shell "echo 'one, and more' > '/sdcard/Documents/LV files/a.txt'"
+  run_act 0 twin OK 60 --es dir "Documents/LV files" --es todir "Documents/LV twin"
+  expect_last "1 newer brought over" "a changed file is brought over"
+  run_act 0 files-list OK 30 --es side VAULT --es path "Documents/LV twin"
+  expect_last "a (before " "and the older one is kept beside it"
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN twins >/dev/null 2>&1
+  wait_screen twins-screen "Bring up to date" 20 exact
+  if on_screen twins-screen "Bring up to date" exact && on_screen twins-screen "Take off" exact; then pass "the Twin folders page shows it"; else fail "the Twin folders page shows it"; look twins-screen; fi
+  peek twins-screen
+
+  # 0.7.0: Share › Liquid Vault from another app (D93), with a file of Android's own media store.
+  adb shell "echo 'sent' > /sdcard/Download/sendme.txt"
+  adb shell content call --uri content://media --method scan_file --arg /storage/emulated/0/Download/sendme.txt >/dev/null 2>&1
+  S_ID=$(adb shell "content query --uri content://media/external/file --projection _id --where \"_display_name='sendme.txt'\"" | tr -d '\r' | grep -oE '_id=[0-9]+' | head -1 | cut -d= -f2)
+  if [ -n "$S_ID" ]; then
+    adb shell am start -n "$PKG/.ui.SendActivity" -a android.intent.action.SEND -t text/plain --eu android.intent.extra.STREAM "content://media/external/file/$S_ID" --grant-read-uri-permission >/dev/null 2>&1
+    wait_screen send-sheet "The Locked folder" 20
+    peek send-sheet
+    if tap_text send-sheet "Download" exact; then
+      sleep 4
+      run_act 0 files-list OK 30 --es side VAULT --es path Download
+      expect_last "sendme.txt" "a file shared to Liquid Vault lands in the Vault folder you tap"
+    else
+      fail "the Send sheet offers the Vault's Download folder"
+      look send-sheet
+    fi
+  else
+    fail "Android's media store knows the file to send"
+  fi
+  adb shell input keyevent KEYCODE_HOME
+
+  # 0.7.0, Phase 5: the launcher's door answers, and only to an app with Liquid Vault's own signature (D90).
+  run_act 0 door OK 20 --es do state
+  expect_last "api=1 vault=true paused=false" "the launcher's door says how the Vault is"
+  run_act 0 door FAIL 20 --es do destroy
+  expect_last "does not know" "the door has no call that destroys"
+  door_shell=$(adb shell content call --uri "content://$PKG.launcher" --method state 2>&1 | tr -d '\r')
+  if printf '%s' "$door_shell" | grep -qi "SecurityException\|Permission Denial\|requires"; then pass "the door is shut to anyone without the signature"; else fail "the door is shut to anyone without the signature (got: $(printf '%s' "$door_shell" | head -2))"; fi
+
   adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN files >/dev/null 2>&1
   wait_screen files-screen "DCIM" 20 exact
   if on_screen files-screen "Locked" && on_screen files-screen "Raw" && on_screen files-screen "DCIM" exact; then pass "the Files screen opens and lists your personal folders"; else fail "the Files screen opens and lists your personal folders"; look files-screen; fi
@@ -695,6 +760,13 @@ if [ "$PART" = "vault" ]; then
   run_act 0 settings-reset OK 20
   run_act 0 settings-get OK 20 --es key look.glass
   expect_last "look.glass=full (default)" "Reset puts every setting back to its default"
+  # 0.7.0: a report hides file names unless you want them in it (D94).
+  run_act 0 report OK 60 --es word "LV twin"
+  expect_last "is not in it" "a report leaves your folders' names out"
+  run_act 0 settings-set OK 20 --es key files.reportNames --es value true
+  run_act 0 report OK 60 --es word "LV twin"
+  expect_last "is in it" "and has them when you turn that on"
+  run_act 0 settings-reset OK 20
   adb shell input keyevent KEYCODE_HOME
 
   # The reboot comes before pause and resume (0.1.1): run 13 rebooted a second after a resume, and after that boot
@@ -726,6 +798,16 @@ if [ "$PART" = "vault" ]; then
   # After a resume the Vault's apps must open again (the Vault copy answers a check started in the Vault).
   until_unlocked "$VU" 90 || note "user $VU is not running unlocked yet after the resume"
   run_check "$VU" L1 PASS 60
+  # The same through the launcher's door (0.7.0), and Home on the paused Vault's cold background.
+  run_act 0 door OK 60 --es do pause
+  expect_last "paused=true" "the door pauses the Vault"
+  adb shell am start -n "$PKG/.ui.LauncherAlias" --es dev.liquid.vault.extra.SCREEN home >/dev/null 2>&1
+  wait_screen home-paused "Vault paused" 20 exact
+  if on_screen home-paused "Vault paused" exact; then pass "Home says the Vault is paused"; else fail "Home says the Vault is paused"; look home-paused; fi
+  peek home-paused
+  run_act 0 door OK 90 --es do resume
+  expect_last "paused=false" "the door resumes it"
+  until_unlocked "$VU" 90 || note "user $VU is not running unlocked yet after the door's resume"
 
   section "8. Destroy the Vault"
   run_check 0 D1 FAIL 20 --es confirm WRONG

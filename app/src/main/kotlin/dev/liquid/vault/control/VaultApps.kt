@@ -33,7 +33,8 @@ import kotlinx.coroutines.withContext
 object Cloning {
     private suspend fun shellInVault(): Boolean = Shell.unavailableReason() == null
 
-    suspend fun copyIntoVault(activity: Activity, app: AppRecord): Outcome {
+    /** [wait]: until you have answered Android, where it asks (for several in a row). */
+    suspend fun copyIntoVault(activity: Activity, app: AppRecord, wait: Boolean = false): Outcome {
         val vault = Env.vaultUser() ?: return Outcome(false, "there is no Vault yet")
         if (shellInVault()) {
             val res = withContext(Dispatchers.IO) { runCatching { Shell.run(ShellCommands.installExisting(vault.id, app.pkg), 60_000) } }
@@ -52,8 +53,45 @@ object Cloning {
         val apks = runCatching {
             activity.packageManager.getApplicationInfo(app.pkg, 0).let { listOf(it.sourceDir) + (it.splitSourceDirs?.toList() ?: emptyList()) }
         }.getOrElse { return Outcome(false, "${app.label}: Android does not show its files to Liquid Vault (${it.asEvidence()})") }
+        val asked = System.currentTimeMillis()
         val opened = VaultControl.openInVault(activity, VaultActionActivity.DO_CLONE, app.pkg, app.label, apks = apks)
-        return if (opened.ok) Outcome(true, "Android asks you in the Vault to install ${app.label}") else opened
+        if (!opened.ok) return opened
+        if (!wait) return Outcome(true, "Android asks you in the Vault to install ${app.label}")
+        return awaitAnswer(app, asked)
+    }
+
+    /** Until you have answered Android in the Vault (at most five minutes), and the Vault's own card has closed. */
+    private suspend fun awaitAnswer(app: AppRecord, since: Long): Outcome {
+        val deadline = SystemClock.elapsedRealtime() + 5 * 60_000L
+        while (SystemClock.elapsedRealtime() < deadline) {
+            delay(700)
+            val done = VaultControl.lastAction(since) ?: continue
+            delay(if (done.ok) 1_800 else 4_000)
+            return done
+        }
+        return Outcome(false, "${app.label}: no answer to Android's question")
+    }
+
+    /** What came of copying several apps (0.7.0, D98). */
+    data class Several(val copied: List<String>, val failed: List<String>) {
+        val outcome: Outcome
+            get() = when {
+                failed.isEmpty() -> Outcome(true, "${copied.size} app${if (copied.size == 1) " is" else "s are"} in the Vault")
+                else -> Outcome(false, "${copied.size} of ${copied.size + failed.size} in the Vault; not: ${failed.joinToString()}")
+            }
+    }
+
+    /** One after the other: silently where the shell or the owner can, else each with Android's question. */
+    suspend fun copySeveral(activity: Activity, apps: List<AppRecord>, onNext: (Int, AppRecord) -> Unit): Several {
+        val copied = mutableListOf<String>()
+        val failed = mutableListOf<String>()
+        apps.forEachIndexed { i, app ->
+            onNext(i, app)
+            val o = runCatching { copyIntoVault(activity, app, wait = true) }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else Outcome(false, it.asEvidence()) }
+            if (o.ok) copied += app.label else failed += app.label
+        }
+        DebugLog.event("Clone", "${copied.size} of ${apps.size} chosen apps copied into the Vault")
+        return Several(copied, failed)
     }
 
     suspend fun removeFromVault(activity: Activity, app: AppRecord): Outcome {

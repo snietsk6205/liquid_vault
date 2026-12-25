@@ -11,6 +11,7 @@ import dev.liquid.vault.core.common.CheckResult
 import dev.liquid.vault.core.common.CheckStatus
 import dev.liquid.vault.core.common.DebugLog
 import dev.liquid.vault.core.common.PhaseZero
+import dev.liquid.vault.core.common.Names
 import dev.liquid.vault.core.common.Report
 import dev.liquid.vault.core.common.VaultJson
 import dev.liquid.vault.core.common.asEvidence
@@ -20,7 +21,13 @@ import kotlin.concurrent.thread
 
 /** "Copy report": this copy's facts, every check with its evidence, the access log, and the debug log. */
 object Reports {
-    fun build(context: Context, includeOtherSide: Boolean): String {
+    fun build(
+        context: Context,
+        includeOtherSide: Boolean,
+        /** False hides file and folder names, in every line that can carry one ([Names], D94). */
+        names: Boolean = dev.liquid.vault.settings.SettingsStore.get(dev.liquid.vault.core.common.VaultSettings.ReportNames),
+    ): String {
+        fun clean(lines: List<String>): List<String> = lines.map { if (names) Names.show(it) else Names.hide(it) }
         Env.init(context)
         CheckStore.load(context)
         val side = Env.side()
@@ -38,13 +45,15 @@ object Reports {
             extra += "Vault setup steps" to (prefs.getString(Prefs.SETUP_STEPS, "") ?: "").lines().filter { it.isNotBlank() }
         }
         extra += "Boot record" to listOfNotNull(prefs.getString(Prefs.BOOT_RECORD, null))
-        extra += "Bridge access log" to Report.accessSummary(AccessLog.entries())
+        extra += "Bridge access log" to Report.accessSummary(AccessLog.entries(), names = names)
         val logLines = LogFile.tail(300).ifEmpty { DebugLog.format(DebugLog.snapshot().takeLast(300)).lines() }
-        extra += "Debug log (last 300 lines, across restarts; ! error, · event, → decision)" to logLines
+        extra += "Debug log (last 300 lines, across restarts; ! error, · event, → decision)" to clean(logLines)
         val defs = PhaseZero.forSide(side == dev.liquid.vault.AppSide.VAULT)
-        val mine = Report.render("Liquid Vault — Diagnostics report (${side.label})", facts, defs, CheckStore.book.value.results, extra)
+        val results = CheckStore.book.value.results.mapValues { (_, r) -> r.copy(summary = clean(listOf(r.summary)).first(), evidence = clean(r.evidence.flatMap { it.lines() })) }
+        val shownFacts = facts + ("File names" to if (names) "shown" else "hidden (•••); Settings › Files › File names in reports shows them")
+        val mine = Report.render("Liquid Vault — Diagnostics report (${side.label})", shownFacts, defs, results, extra)
         if (!includeOtherSide) return mine
-        val other = if (Channel.ready()) runCatching { Channel.call("report")?.getString("text") }.getOrElse { "(the other copy could not be reached: ${it.asEvidence()})" }
+        val other = if (Channel.ready()) runCatching { Channel.call("report", if (names) "names" else null)?.getString("text") }.getOrElse { "(the other copy could not be reached: ${it.asEvidence()})" }
         else "(the channel is not set up: open the other copy and use its own \"Copy report\")"
         return mine + "\n\n######## The other copy ########\n\n" + (other ?: "(no answer)")
     }

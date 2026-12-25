@@ -1,14 +1,18 @@
 package dev.liquid.vault.ui
 
 import android.app.Activity
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,12 +29,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -41,9 +47,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,7 +68,9 @@ import dev.liquid.vault.core.common.AppRecord
 import dev.liquid.vault.core.common.AppRow
 import dev.liquid.vault.core.common.Place
 import dev.liquid.vault.core.common.ShellAction
+import dev.liquid.vault.core.designsystem.Haptics
 import dev.liquid.vault.core.designsystem.KitScreenInfo
+import dev.liquid.vault.core.designsystem.LauncherIcon
 import dev.liquid.vault.core.designsystem.LauncherIcons
 import dev.liquid.vault.core.designsystem.LocalKitScreen
 import dev.liquid.vault.diag.Host
@@ -77,6 +87,8 @@ import kotlinx.coroutines.withContext
 @Composable
 fun AppsScreen(host: Host, start: Place, tick: Int, onBack: () -> Unit) {
     val context = LocalContext.current
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
     var place by rememberSaveable { mutableStateOf(start) }
     var query by rememberSaveable { mutableStateOf("") }
     var local by remember { mutableIntStateOf(0) }
@@ -94,8 +106,76 @@ fun AppsScreen(host: Host, start: Place, tick: Int, onBack: () -> Unit) {
     val personalHue = personalColor()
     val accent = if (place == Place.VAULT) vaultHue else personalHue
 
+    // ---- several at once (0.7.0, D98): hold an app, tap the others ----
+    val selected = remember { mutableStateListOf<String>() }
+    var working by remember { mutableStateOf<String?>(null) }
+    val chosenApps = rows.map { it.app }.filter { it.pkg in selected }
+    val selecting = selected.isNotEmpty()
+    LaunchedEffect(place) { selected.clear() }
+    BackHandler(enabled = selecting && working == null) { selected.clear() }
+
+    /** [each] for every chosen app, one after the other; then one line about all of them. */
+    fun forAll(doing: String, done: String, each: suspend (AppRecord) -> Outcome) {
+        val list = chosenApps
+        if (working != null || list.isEmpty()) return
+        scope.launch {
+            val failed = mutableListOf<String>()
+            list.forEachIndexed { i, app ->
+                working = "$doing ${i + 1} of ${list.size}: ${app.label}"
+                val o = runCatching { each(app) }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else Outcome(false, it.message ?: "failed") }
+                if (!o.ok) failed += app.label
+            }
+            working = null
+            selected.clear()
+            context.say(if (failed.isEmpty()) Outcome(true, "${list.size} $done") else Outcome(false, "Not all: ${failed.joinToString()}"))
+            local++
+        }
+    }
+    fun copyAll() {
+        val list = chosenApps.filter { app -> vault.orEmpty().none { it.pkg == app.pkg } }
+        if (working != null) return
+        if (list.isEmpty()) {
+            context.say(Outcome(false, "They are in the Vault already"))
+            return
+        }
+        scope.launch {
+            val several = Cloning.copySeveral(host.activity, list) { i, app -> working = "Copying ${i + 1} of ${list.size}: ${app.label}" }
+            working = null
+            selected.clear()
+            context.say(several.outcome)
+            local++
+        }
+    }
+
     Pills(
-        PillSpec(
+        if (selecting) PillSpec(
+            topKey = "apps-select",
+            top = {
+                val now = working
+                if (now != null) {
+                    Spacer(Modifier.width(10.dp))
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = accent)
+                    Text(now, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
+                } else {
+                    PillIconButton(LauncherIcons.Close, "Cancel the selection") { selected.clear() }
+                    Text("${selected.size} selected", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f).padding(start = 6.dp))
+                    TextButton(onClick = { selected.clear(); selected.addAll(rows.map { it.app.pkg }) }) { Text("All") }
+                }
+            },
+            bottomKey = "apps-select-$place",
+            bottom = {
+                Row(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 6.dp).alpha(if (working == null) 1f else 0.4f), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    if (place == Place.PERSONAL) {
+                        PillAction(LauncherIcons.Work, "Copy to the Vault") { copyAll() }
+                        PillAction(LauncherIcons.Pause, "Freeze") { forAll("Freezing", "frozen, or waiting for the shell") { ActionQueueStore.request(context, ShellAction.FREEZE, it) } }
+                        PillAction(LauncherIcons.Play, "Unfreeze") { forAll("Unfreezing", "back, or waiting for the shell") { ActionQueueStore.request(context, ShellAction.UNFREEZE, it) } }
+                    } else {
+                        PillAction(LauncherIcons.Pause, "Freeze") { forAll("Freezing", "frozen") { VaultControl.appAction("freeze", it.pkg) } }
+                        PillAction(LauncherIcons.Play, "Unfreeze") { forAll("Unfreezing", "back") { VaultControl.appAction("unfreeze", it.pkg) } }
+                    }
+                }
+            },
+        ) else PillSpec(
             topKey = "apps",
             top = { SearchTop(query, "Search by name", onQuery = { query = it }, onBack = onBack) },
             bottomKey = "apps-sides",
@@ -122,7 +202,21 @@ fun AppsScreen(host: Host, start: Place, tick: Int, onBack: () -> Unit) {
                     loading -> item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
                     rows.isEmpty() -> item { Note(if (query.isBlank()) "No apps here." else "No app matches \"$query\".") }
                 }
-                itemsIndexed(rows, key = { _, it -> "${it.app.place}:${it.app.pkg}" }) { i, row -> AppRowItem(row, i, rows.size) { chosen = row } }
+                itemsIndexed(rows, key = { _, it -> "${it.app.place}:${it.app.pkg}" }) { i, row ->
+                    val pkg = row.app.pkg
+                    fun toggle() {
+                        if (working == null) if (pkg in selected) selected.remove(pkg) else selected.add(pkg)
+                    }
+                    AppRowItem(
+                        row, i, rows.size,
+                        selected = if (selecting) pkg in selected else null,
+                        accent = accent,
+                        onHold = {
+                            Haptics.confirm(view)
+                            toggle()
+                        },
+                    ) { if (selecting) toggle() else chosen = row }
+                }
             }
         }
     }
@@ -152,11 +246,17 @@ internal fun AppIcon(app: AppRecord, size: androidx.compose.ui.unit.Dp) {
     }
 }
 
+/** [selected]: null while nothing is being chosen. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AppRowItem(row: AppRow, index: Int, count: Int, onClick: () -> Unit) {
+private fun AppRowItem(row: AppRow, index: Int, count: Int, selected: Boolean?, accent: Color, onHold: () -> Unit, onClick: () -> Unit) {
     val dim = row.app.frozen || row.app.suspended
     Row(
-        Modifier.groupRow(index, count).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier
+            .groupRow(index, count)
+            .background(if (selected == true) accent.copy(alpha = 0.2f) else Color.Transparent)
+            .combinedClickable(onLongClick = onHold, onLongClickLabel = "Select", hapticFeedbackEnabled = false, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.alpha(if (dim) 0.45f else 1f)) { AppIcon(row.app, 40.dp) }
@@ -164,6 +264,14 @@ private fun AppRowItem(row: AppRow, index: Int, count: Int, onClick: () -> Unit)
         Column(Modifier.weight(1f)) {
             Text(row.app.label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (row.status.isNotEmpty()) Text(row.status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (selected != null) {
+            Spacer(Modifier.width(8.dp))
+            LauncherIcon(
+                if (selected) LauncherIcons.CheckCircle else LauncherIcons.CircleOutline,
+                contentDescription = if (selected) "selected" else "not selected",
+                tint = if (selected) ink(accent) else MaterialTheme.colorScheme.outline,
+            )
         }
     }
 }

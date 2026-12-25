@@ -50,8 +50,14 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** What the floating glass samples (the app's own background, D73), and how the glass is drawn. */
-class AppGlass(val backdrop: LayerBackdrop?, val quality: GlassQuality) {
-    fun style(tint: Color, edge: Color = Color.White): GlassStyle = GlassStyle.Default.copy(quality = quality, tint = tint, rim = 0.45f, rimColor = edge)
+class AppGlass(
+    val backdrop: LayerBackdrop?,
+    val quality: GlassQuality,
+    /** The background is a soft gradient: blurring it again changes nothing you can see, so Liquid glass skips it (D97). */
+    val smooth: Boolean = false,
+) {
+    fun style(tint: Color, edge: Color = Color.White): GlassStyle =
+        GlassStyle.Default.copy(quality = quality, tint = tint, rim = 0.45f, rimColor = edge, blur = if (smooth) 0.dp else GlassStyle.Default.blur)
 }
 
 /**
@@ -101,10 +107,13 @@ fun AppBackground(content: @Composable BoxScope.() -> Unit) {
     val glass = observe(VaultSettings.Glass)
     val backdrop = rememberLayerBackdrop()
     val quality = if (mode == "plain") GlassQuality.Tint else GlassQuality.fromSetting(glass)
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) { BackgroundLayer(mode) }
+    Box(Modifier.fillMaxSize().rememberTouch()) {
+        Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+            BackgroundLayer(mode)
+            WaveLayer()
+        }
         CompositionLocalProvider(
-            LocalAppGlass provides AppGlass(backdrop, quality),
+            LocalAppGlass provides AppGlass(backdrop, quality, smooth = mode == "wallpaper"),
             dev.liquid.vault.core.designsystem.LocalKitPageColor provides Color.Transparent,
             // A see-through page gives no text colour of its own: the theme's, not the default black.
             androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,

@@ -163,7 +163,7 @@ object AccessLog {
         runCatching { file().appendText(VaultJson.encodeToString(AccessEntry.serializer(), entry) + "\n") }
         // Allowed calls are in the access log only: a file manager reading a folder wrote hundreds of debug lines and
         // pushed everything else out of the report (0.3.0 on the phone). Refusals stay in the debug log too.
-        if (!entry.allowed) DebugLog.event("Bridge", "[${entry.via}] ${entry.callerPackage} (user ${entry.callerUser}) ${entry.action} ${entry.document}: REFUSED (${entry.reason})")
+        if (!entry.allowed) DebugLog.event("Bridge", "[${entry.via}] ${entry.callerPackage} (user ${entry.callerUser}) ${entry.action} ${dev.liquid.vault.core.common.Names.mark(entry.document)}: REFUSED (${entry.reason})")
     }
 
     @Synchronized
@@ -301,6 +301,7 @@ abstract class CrossBridgeProvider(private val via: String, private val appsPlac
         val decision = decideFor(pkg, action, doc)
         val where = (if (doc.area == Area.LOCKED) "Locked folder: " else "") + doc.path.ifEmpty { "(top)" }
         AccessLog.add(AccessEntry(System.currentTimeMillis(), via, pkg, user, action.words, where, decision is BridgeDecision.Allowed, decision.reason))
+        if (decision is BridgeDecision.Refused) dev.liquid.vault.rules.Asks.refused(pkg, appsPlace, action, doc.path, doc.area == Area.LOCKED)
         if (decision is BridgeDecision.Refused) throw SecurityException("Liquid Vault refused: ${decision.reason}")
         return pkg
     }
@@ -540,7 +541,7 @@ object BridgeGrants {
         val tree = DocumentsContract.buildTreeDocumentUri(authority, docId)
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
         context.grantUriPermission(pkg, tree, flags)
-        DebugLog.event("Bridge", "lent ${clean.ifEmpty { "the top" }} of the $side bridge to $pkg")
+        DebugLog.event("Bridge", "lent ${dev.liquid.vault.core.common.Names.mark(clean.ifEmpty { "(top)" })} of the $side bridge to $pkg")
         return Bundle().apply {
             putString("tree", tree.toString())
             putString("children", DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId).toString())

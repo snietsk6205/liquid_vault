@@ -108,8 +108,8 @@ object VaultSettings {
         SettingsPage("look", "Look", "Background, glass, light or dark, the sides' colours", 0xFFEC407A, "palette"),
         SettingsPage("pills", "Pills", "Home's buttons, and what the top pills show", 0xFFFFA726, "widgets"),
         SettingsPage("motion", "Motion and feel", "How things move, how fast, haptics", 0xFF00ACC1, "sparkle"),
-        SettingsPage("files", "Files", "Hidden files, order, when the Locked folder locks", 0xFF42A5F5, "folder"),
-        SettingsPage("vault", "Vault and shell", "Liquid Vault in the Work tab, what happens at boot", 0xFF7E57C2, "work"),
+        SettingsPage("files", "Files", "Hidden files, order, the Locked folder, names in reports", 0xFF42A5F5, "folder"),
+        SettingsPage("vault", "Vault and shell", "Refused apps, Liquid Vault in the Work tab, boot", 0xFF7E57C2, "work"),
         SettingsPage("backup", "Backup", "Settings and access rules in one file", 0xFF66BB6A, "save"),
     )
 
@@ -148,6 +148,7 @@ object VaultSettings {
         "lock" to "Lock now",
         "mine" to "My apps",
         "rules" to "Rules",
+        "twins" to "Twins",
         "vpn" to "VPN",
         "settings" to "Settings",
         "checks" to "Checks",
@@ -183,6 +184,11 @@ object VaultSettings {
         "animation spring bounce overshoot motion feel",
     )
     val Speed = IntSetting("motion.speed", 100, 50, 200, 10, " %", "Speed", "Every animation's speed; above 100 % is quicker", "motion", "speed fast slow animation duration")
+    val Wave = BoolSetting(
+        "motion.wave", true, "The wave when the Vault pauses",
+        "A ring runs out of your finger across the background: the colour freezes when the Vault pauses and comes back when it resumes",
+        "motion", "wave ripple ring freeze pause resume animation background",
+    )
     val HapticsOn = BoolSetting("motion.haptics", true, "Haptics", "A light tick when something snaps, is chosen or done", "motion", "haptic vibration tick feedback")
 
     // ---- Files ----
@@ -199,6 +205,12 @@ object VaultSettings {
         "locked folder lock time fingerprint pin biometric",
     )
 
+    val ReportNames = BoolSetting(
+        "files.reportNames", false, "File names in reports",
+        "Off: Copy report writes ••• instead of your files' and folders' names, so you can send it to anyone", "files",
+        "report privacy private names hide copy share diagnostics log",
+    )
+
     // ---- Vault and shell (the two boot options keep their 0.2.0 keys) ----
     val BootWirelessDebugging = BoolSetting(
         "opt_boot_wireless_debugging", false, "Turn wireless debugging on at boot",
@@ -210,10 +222,16 @@ object VaultSettings {
         "A notification after a restart while the shell is off", "vault", "remind notification shevery shell boot",
     )
 
+    val AskRefused = BoolSetting(
+        "vault.askRefused", true, "Tell me when an app is refused",
+        "A notification when the access rules stop an app, with Allow on it. Home shows it too, with this on or off", "vault",
+        "refused allow ask notification access rules app blocked",
+    )
+
     val all: List<Setting<*>> = listOf(
         Background, Blur, Dim, Glass, Theme, SideColours,
         HomeButtons, HomeNames, HomePlace, TopState, TopLock, TopShell, TopCount, FilesCount, FilesFree,
-        Feel, Speed, HapticsOn, ShowHidden, Sort, LockAfter, BootWirelessDebugging, BootRemindShell,
+        Feel, Speed, Wave, HapticsOn, ShowHidden, Sort, LockAfter, ReportNames, AskRefused, BootWirelessDebugging, BootRemindShell,
     )
 
     fun byKey(key: String): Setting<*>? = all.firstOrNull { it.key == key }

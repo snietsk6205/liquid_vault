@@ -16,6 +16,9 @@ import dev.liquid.vault.core.common.FileItem
 import dev.liquid.vault.core.common.FileNames
 import dev.liquid.vault.core.common.FileSide
 import dev.liquid.vault.core.common.TransferRules
+import dev.liquid.vault.core.common.TwinRules
+import dev.liquid.vault.core.common.Twin
+import dev.liquid.vault.core.common.Names
 import dev.liquid.vault.core.common.asEvidence
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +32,7 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentLinkedQueue
 
 /** Files and folders to copy or move, from wherever they are, into one folder of one place. */
-data class TransferJob(val from: FileSide, val items: List<FileItem>, val toSide: FileSide, val toDir: String, val move: Boolean) {
+data class TransferJob(val from: FileSide, val items: List<FileItem>, val toSide: FileSide, val toDir: String, val move: Boolean, val twin: Twin? = null) {
     val verb: String get() = if (move) "Moving" else "Copying"
     val where: String get() = "${toSide.label}${if (toDir.isEmpty()) "" else " › " + toDir.replace("/", " › ")}"
 }
@@ -90,24 +93,9 @@ object Transfers {
             }
 
             fun copyFile(item: FileItem, dir: String) {
-                val target = dst.createFile(dir, item.name, item.mime)
-                try {
-                    src.openRead(item.path).use { input ->
-                        dst.openWrite(target).use { out ->
-                            val buf = ByteArray(256 * 1024)
-                            while (true) {
-                                if (cancelled) throw Stopped()
-                                val n = input.read(buf)
-                                if (n < 0) break
-                                out.write(buf, 0, n)
-                                bytes += n
-                                tick(item.name)
-                            }
-                        }
-                    }
-                } catch (t: Throwable) {
-                    runCatching { dst.delete(target) }
-                    throw t
+                copyOne(src, dst, item, dir) { n ->
+                    bytes += n
+                    tick(item.name)
                 }
                 files++
                 tick(item.name)
@@ -136,6 +124,8 @@ object Transfers {
                 }
             }
             val size = FileNames.size(bytes)
+            // The log marks the folder's name, so a report can leave it out.
+            val where = Names.mark(job.where)
             val outcome = result.fold(
                 { Outcome(true, "${if (job.move) "Moved" else "Copied"} $files file${if (files == 1) "" else "s"} ($size) to ${job.where}") },
                 {
@@ -143,9 +133,66 @@ object Transfers {
                     else Outcome(false, "${job.verb} stopped after $files of $total files: ${it.asEvidence()}")
                 },
             )
-            DebugLog.event("Files", outcome.message)
+            DebugLog.event("Files", if (result.exceptionOrNull().let { it == null || it is Stopped }) outcome.message.replace(job.where, where) else Names.mark(outcome.message))
             _progress.value = TransferProgress(title, files, total, bytes, finished = true, ok = outcome.ok, message = outcome.message)
             outcome
+        }
+    }
+
+    /** One file, block by block, into [dir] under a free name; returns its path. A copy that stops half way is removed. */
+    private fun copyOne(src: FileSource, dst: FileSource, item: FileItem, dir: String, onBytes: (Int) -> Unit): String {
+        val target = dst.createFile(dir, item.name, item.mime)
+        try {
+            src.openRead(item.path).use { input ->
+                dst.openWrite(target).use { out ->
+                    val buf = ByteArray(256 * 1024)
+                    while (true) {
+                        if (cancelled) throw Stopped()
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        onBytes(n)
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            runCatching { dst.delete(target) }
+            throw t
+        }
+        return target
+    }
+
+    /** Brings a twin folder up to date (0.7.0, D92), with the same progress, Cancel and queue as a copy. */
+    suspend fun runTwin(context: Context, twin: Twin): Outcome = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            cancelled = false
+            val title = "Bringing ${twin.title} up to date"
+            var files = 0
+            var bytes = 0L
+            val total = runCatching { count(FileSources.of(twin.from), FileItem(twin.title, twin.fromDir, true, 0, 0, "")) }.getOrDefault(0)
+            _progress.value = TransferProgress(title, 0, total, 0)
+            val result = runCatching {
+                if (FileSide.VAULT in listOf(twin.from, twin.to) && dev.liquid.vault.control.VaultPower.paused() == true) error("the Vault is paused: resume it first")
+                TwinRun(
+                    twin,
+                    copy = { src, dst, item, dir ->
+                        copyOne(src, dst, item, dir) { n ->
+                            bytes += n
+                            _progress.value = TransferProgress(title, files, total, bytes, item.name)
+                        }.also { files++ }
+                    },
+                    stopHere = { if (cancelled) throw Stopped() },
+                ).run()
+            }
+            val outcome = result.fold(
+                { Outcome(true, it) },
+                { Outcome(false, if (it is Stopped) "stopped after $files file${if (files == 1) "" else "s"}: the rest next time" else "stopped after $files file${if (files == 1) "" else "s"}: ${it.message ?: it.asEvidence()}") },
+            )
+            DebugLog.event("Files", "twin ${Names.mark(TwinRules.place(twin.from, twin.fromDir))} to ${Names.mark(TwinRules.place(twin.to, twin.toDir))}: ${if (outcome.ok) outcome.message else "not finished"}")
+            if (!outcome.ok) DebugLog.error("Files", "twin: ${Names.mark(outcome.message)}")
+            TwinStore.ended(context, twin.id, outcome)
+            _progress.value = TransferProgress(title, files, total, bytes, finished = true, ok = outcome.ok, message = "${twin.title}: ${outcome.message}")
+            outcome.copy(message = "${twin.title}: ${outcome.message}")
         }
     }
 
@@ -185,7 +232,7 @@ class TransferService : Service() {
                 }
                 while (true) {
                     val job = queue.poll() ?: break
-                    val outcome = Transfers.run(job)
+                    val outcome = job.twin?.let { Transfers.runTwin(this@TransferService, it) } ?: Transfers.run(job)
                     finishedNotice(outcome)
                 }
                 watch.cancel()
@@ -242,6 +289,9 @@ class TransferService : Service() {
         private const val NOTIFICATION_ID = 4101
         const val ACTION_CANCEL = "dev.liquid.vault.action.CANCEL_TRANSFER"
         private val queue = ConcurrentLinkedQueue<TransferJob>()
+
+        /** Queues a twin folder to be brought up to date. */
+        fun start(context: Context, twin: Twin) = start(context, TransferJob(twin.from, emptyList(), twin.to, twin.toDir, move = false, twin = twin))
 
         /** Queues a job and starts the service (it shows the progress and runs even if you leave the app). */
         fun start(context: Context, job: TransferJob) {

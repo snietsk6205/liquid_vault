@@ -24,7 +24,7 @@ class VaultApp : Application() {
                 LogLevel.ERROR -> Log.WARN
                 else -> Log.INFO
             }
-            Log.println(priority, LOG_TAG, "${e.tag}: ${e.message}")
+            Log.println(priority, LOG_TAG, "${e.tag}: ${dev.liquid.vault.core.common.Names.show(e.message)}")
             dev.liquid.vault.diag.LogFile.append(e)
         }
         val side = Env.side()

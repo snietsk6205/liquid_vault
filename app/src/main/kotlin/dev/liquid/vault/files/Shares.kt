@@ -94,7 +94,8 @@ object Shares {
         }
         send.clipData = ClipData.newRawUri("files", uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        activity.startActivity(Intent.createChooser(send, "Share"))
+        // Not to Liquid Vault itself: Copy to… is for that.
+        activity.startActivity(Intent.createChooser(send, "Share").putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(dev.liquid.vault.SideComponents.send(activity))))
         Outcome(true, "")
     }.getOrElse { Outcome(false, it.message ?: "could not share") }
 }

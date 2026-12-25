@@ -78,6 +78,7 @@ import dev.liquid.vault.core.designsystem.LauncherIcons
 import dev.liquid.vault.core.designsystem.LocalKitScreen
 import dev.liquid.vault.core.designsystem.kitLoneCard
 import dev.liquid.vault.diag.Host
+import dev.liquid.vault.rules.Asks
 import dev.liquid.vault.rules.OwnFilesControl
 import dev.liquid.vault.rules.RulesStore
 import dev.liquid.vault.shell.Shell
@@ -134,6 +135,8 @@ fun AccessRulesScreen(host: Host, tick: Int, open: (Screen) -> Unit, onBack: () 
         return
     }
 
+    val asks = openAsks()
+    val quiet = Asks.file.collectAsState().value.quiet
     val apps = if (place == Place.VAULT) vault else personal
     Pills(
         PillSpec(
@@ -175,6 +178,12 @@ fun AccessRulesScreen(host: Host, tick: Int, open: (Screen) -> Unit, onBack: () 
                         modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
                     )
                 }
+                val asksHere = asks.filter { it.place == place }
+                if (asksHere.isNotEmpty() && query.isBlank()) {
+                    item { KitSection("Refused lately") }
+                    items(asksHere, key = { "ask:" + it.key }) { ask -> AskCard(ask) { editing = it } }
+                    item { AskNotifyRow(host.activity, tick) }
+                }
                 if (place == Place.VAULT && !personalAllFiles) item { PersonalAllFilesCard(context) { local++ } }
                 when {
                     place == Place.VAULT && vaultPaused -> item { Note("The Vault is paused: resume it on the Home screen to change its apps' rules.") }
@@ -202,6 +211,9 @@ fun AccessRulesScreen(host: Host, tick: Int, open: (Screen) -> Unit, onBack: () 
                 item {
                     KitGroup {
                         KitNavRow(title = "Access log", summary = "Every time an app used the bridge, allowed or refused", icon = LauncherIcons.Recents) { open(Screen.ACCESS_LOG) }
+                        if (quiet.isNotEmpty()) {
+                            KitNavRow(title = "Hear about every app again", summary = "${quiet.size} app${if (quiet.size == 1) " is" else "s are"} refused without telling you", icon = LauncherIcons.Notifications) { Asks.hearAll(context) }
+                        }
                         KitNavRow(title = "Back up the rules", summary = "Save them to a file (${file.rules.size} rules)", icon = LauncherIcons.Pin) {
                             exportLauncher.launch("liquid-vault-rules-${SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())}.json")
                         }
@@ -411,7 +423,7 @@ private fun RuleEditor(app: AppRecord, saved: AppRule?, onBack: () -> Unit) {
  * copy. "Choose this folder" picks the one shown.
  */
 @Composable
-private fun FolderChooser(title: String, filesOn: Place, onDismiss: () -> Unit, onChoose: (String) -> Unit) {
+internal fun FolderChooser(title: String, filesOn: Place, onDismiss: () -> Unit, onChoose: (String) -> Unit) {
     var path by remember { mutableStateOf("") }
     val listing by produceState<Result<List<String>>?>(null, path) {
         value = null

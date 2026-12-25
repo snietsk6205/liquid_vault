@@ -243,3 +243,29 @@ recommend, i agree on the design you gave me, i'll merge after you release this 
 (a pull request from `ccr-fb1692aa-5r879i`, "Create a merge commit"). Then the launcher's problems in their own
 session, and last Phase 5 (launcher integration), in a session with both repositories and Med's permission to change
 the launcher.
+
+## Session 5 — 2026-12-25 · 0.6.0 report, Phase 5's Vault half, and 0.7.0
+
+**Asked**: "Learn my taste from liquid launcher (liquid) and complete tge project. Add some wow features.", with the
+report of 0.6.0 from both copies.
+
+**Read from the report**: no crash and nothing new failing. Apps were refused without Med hearing of it; the same files
+were copied to the Vault twice; many apps were copied one by one; the GPU took 9.8 to 16.4 ms a frame against 11.1; and
+the report itself carried private file names.
+
+**Done**: the launcher's door (D90), refused apps as questions (D91), twin folders (D92), Send to the Vault (D93),
+reports without file names (D94), tile and shortcuts (D95), the wave (D96), the cheaper glass (D97), several apps at once
+(D98), `ci/cloud-setup.sh`, `sky/map.json`.
+
+**Level reached**: unit tests for the rules (`SevenTest`); emulator checks were added to `ci/smoke.sh` for asks, twins,
+sending, the door and reports (see the run of this branch for their result). Not tested by any machine: the
+notification's buttons, the tile, the shortcuts, selecting several apps, and how the wave looks and feels.
+
+**Known limits**
+- The launcher does not use the door yet; its repository was only read.
+- That the door is shut to the launcher's old public key is Android's rule, not something we tested.
+- Whether the cheaper glass helps is unknown until the next report.
+- The Sky Atlas vault and `sky-sync` are on Med's PC, which was not connected: no session note was written there.
+
+**Exact next step**: Med says whether to release 0.7.0, tests it (`TESTING.md` § 0.7.0), and says whether a session may
+change the launcher for its half of Phase 5.

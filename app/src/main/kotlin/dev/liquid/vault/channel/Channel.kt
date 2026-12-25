@@ -269,7 +269,8 @@ class ChannelProvider : ContentProvider() {
                 ping(context)
             }
             "ping" -> ping(context)
-            "report" -> Bundle().apply { putString("text", Reports.build(context, includeOtherSide = false)) }
+            // "names": with file names, as the copy that asks has it set (D94).
+            "report" -> Bundle().apply { putString("text", Reports.build(context, includeOtherSide = false, names = arg == "names")) }
             "run" -> Bundle().apply { putString("json", ChannelCalls.runHeadless(context, arg ?: "", extras)) }
             "bridgeList" -> TestFolder.listForChannel(arg ?: "")
             // Phase 2 (D58, D59): this side's storage for the other copy's bridge, the rules, and this copy's access log.
@@ -297,6 +298,8 @@ class ChannelProvider : ContentProvider() {
                 Bundle().apply { putString("path", dev.liquid.vault.bridge.LockedStore.rename(extras?.getString("path") ?: "", extras?.getString("name") ?: "")) }
             }
             "rulesSync" -> Bundle().apply { dev.liquid.vault.rules.RulesStore.mirror(context, arg ?: ""); putBoolean("ok", true) }
+            // 0.7.0 (D91): the Vault copy's bridge refused an app: the personal copy asks you.
+            "refused" -> Bundle().apply { dev.liquid.vault.rules.Asks.fromVault(context, arg ?: ""); putBoolean("ok", true) }
             "rulesGet" -> Bundle().apply { putString("json", dev.liquid.vault.rules.RulesStore.json(context)) }
             "vaultOwnFiles" -> dev.liquid.vault.rules.OwnFilesControl.applyInVault(context, extras?.getString("pkg") ?: "", dev.liquid.vault.core.common.OwnFiles.valueOf(arg ?: ""))
             "accessLog" -> Bundle().apply { putStringArrayList("lines", ArrayList(AccessLog.jsonLines())) }

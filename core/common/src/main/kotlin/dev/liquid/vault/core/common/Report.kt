@@ -61,16 +61,19 @@ object Report {
         return lines
     }
 
-    fun accessLines(entries: List<AccessEntry>): List<String> = entries.map { e ->
+    /** [names] false hides file and folder names ([Names]). */
+    fun accessLines(entries: List<AccessEntry>, names: Boolean = true): List<String> = entries.map { e ->
         val verdict = if (e.allowed) "allowed" else "REFUSED"
-        "${time(e.atMillis)} [${e.via}] ${e.callerPackage ?: "?"} (user ${e.callerUser}) ${e.action} ${e.document}: $verdict — ${e.reason}"
+        val document = if (names) e.document else Names.mark(e.document)
+        "${time(e.atMillis)} [${e.via}] ${e.callerPackage ?: "?"} (user ${e.callerUser}) ${e.action} $document: $verdict — ${e.reason}"
+            .let { if (names) it else Names.hide(it) }
     }
 
     /**
      * The access log for a report: how many calls each app made (allowed, refused), then the latest refusals and the
      * latest calls. One app reading a folder makes many lines, which hid everything else (0.3.0 on the phone).
      */
-    fun accessSummary(entries: List<AccessEntry>, latest: Int = 12): List<String> = buildList {
+    fun accessSummary(entries: List<AccessEntry>, latest: Int = 12, names: Boolean = true): List<String> = buildList {
         if (entries.isEmpty()) {
             add("no app has used the bridge yet")
             return@buildList
@@ -82,10 +85,10 @@ object Report {
         val refused = entries.filter { !it.allowed }
         if (refused.isNotEmpty()) {
             add("latest refused:")
-            accessLines(refused.takeLast(latest)).forEach { add("  $it") }
+            accessLines(refused.takeLast(latest), names).forEach { add("  $it") }
         }
         add("latest calls:")
-        accessLines(entries.takeLast(latest)).forEach { add("  $it") }
+        accessLines(entries.takeLast(latest), names).forEach { add("  $it") }
     }
 
     fun render(

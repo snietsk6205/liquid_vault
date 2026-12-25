@@ -42,6 +42,16 @@
     -->
     <uses-permission android:name="com.hamondev.shevery.permission.PRIVILEGED_API" />
 
+    <!--
+      Phase 5: the launcher's door (LauncherDoor, docs/LAUNCHER_API.md). A signature permission: Android gives it only to
+      apps signed with Liquid Vault's own key, which Liquid Launcher has been since its 0.18.0.
+    -->
+    <permission
+        android:name="dev.liquid.vault.permission.CONTROL"
+        android:description="@string/permission_control_description"
+        android:label="@string/permission_control"
+        android:protectionLevel="signature" />
+
     <application
         android:name=".VaultApp"
         android:allowBackup="false"
@@ -250,5 +260,49 @@
             android:name=".files.TransferService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- ===== 0.7.0: from outside Liquid Vault (personal copy only, switched by SideComponents) ===== -->
+
+        <provider
+            android:name=".door.LauncherDoor"
+            android:authorities="${applicationId}.launcher"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="dev.liquid.vault.permission.CONTROL" />
+        <!-- Share › Liquid Vault (D93). It keeps going when the phone turns: a new start would stop the copy. -->
+        <activity
+            android:name=".ui.SendActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density|fontScale|keyboard|keyboardHidden"
+            android:enabled="false"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@style/Theme.LiquidVault.Invisible">
+            <intent-filter android:label="@string/send_label">
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+        <!-- Quick Settings tile and the icon's shortcuts (D95). -->
+        <service
+            android:name=".quick.VaultTile"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_lock"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <activity
+            android:name=".quick.QuickActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.LiquidVault.Invisible" />
+        <!-- The buttons of "An app was refused" (D91). -->
+        <receiver android:name=".rules.Asks$AskReceiver" android:exported="false" />
     </application>
 </manifest>

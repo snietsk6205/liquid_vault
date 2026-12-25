@@ -61,13 +61,13 @@ object DebugLog {
 
     fun format(entries: List<LogEntry> = snapshot()): String {
         val time = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
-        return entries.joinToString("\n") { e -> line(e, time) }
+        return entries.joinToString("\n") { e -> Names.show(line(e, time)) }
     }
 
     /** One line: time, level mark (! error, · event, → decision), tag and message. */
     fun line(e: LogEntry, time: SimpleDateFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)): String =
         "${time.format(Date(e.wallTime))} ${e.level.mark} ${e.tag}: ${e.message.replace('\n', ' ')}"
 
-    /** The same line with the date, for the log kept on disk across restarts. */
+    /** The same line with the date, for the log kept on disk across restarts (file names keep their marks, [Names]). */
     fun dated(e: LogEntry): String = line(e, SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US))
 }

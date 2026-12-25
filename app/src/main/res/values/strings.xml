@@ -3,4 +3,8 @@
     <string name="app_name">Liquid Vault</string>
     <string name="device_admin_label">Liquid Vault</string>
     <string name="device_admin_description">Owns the Vault (the work profile): its apps, their permissions and the bridge to your personal files.</string>
+    <string name="permission_control">Pause and lock the Vault</string>
+    <string name="permission_control_description">See whether the Vault is paused, pause or resume it, and lock it. Only for apps by the maker of Liquid Vault.</string>
+    <string name="send_label">Send to the Vault</string>
+    <string name="tile_label">The Vault</string>
 </resources>

@@ -55,6 +55,7 @@ enum class Screen(val key: String, val pills: Boolean = false) {
     RULES("rules", pills = true),
     ACCESS_LOG("access-log"),
     FILES("files", pills = true),
+    TWINS("twins"),
 
     // The pages of Settings (Phase 4): "settings-" and a SettingsPage id.
     SETTINGS_LOOK("settings-look"),
@@ -99,6 +100,11 @@ fun AppRoot(host: Host, refresh: StateFlow<Int>, navigate: Flow<String>, onFinis
         val g = VaultSettings.Glass.options.firstOrNull { it.first == glass }?.second ?: glass
         val b = VaultSettings.Background.options.firstOrNull { it.first == background }?.second ?: background
         "$g glass on ${b.lowercase()}"
+    }
+    // The background follows the Vault, however it was paused: here, the tile, Android's own switch (0.7.0, D96).
+    val wave = observe(VaultSettings.Wave)
+    LaunchedEffect(tick) {
+        if (!vaultSide) VaultWave.settle(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.liquid.vault.control.VaultPower.paused() }, wave)
     }
     BackHandler(enabled = stack.size > 1) { pop() }
     // A breadcrumb goes back to the place [depth] deep.
@@ -170,5 +176,6 @@ private fun ScreenFor(entry: Entry, host: Host, tick: Int, refresh: StateFlow<In
         Screen.RULES -> AccessRulesScreen(host, tick, open = push, onBack = pop)
         Screen.ACCESS_LOG -> AccessLogScreen(onBack = pop)
         Screen.FILES -> FilesScreen(host, tick, onBack = pop)
+        Screen.TWINS -> TwinsScreen(tick, onFiles = { push(Screen.FILES) }, onBack = pop)
     }
 }

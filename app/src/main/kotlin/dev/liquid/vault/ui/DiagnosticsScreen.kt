@@ -61,6 +61,7 @@ import dev.liquid.vault.core.common.CheckStatus
 import dev.liquid.vault.core.common.Confirm
 import dev.liquid.vault.core.common.DebugLog
 import dev.liquid.vault.core.common.PhaseZero
+import dev.liquid.vault.core.common.VaultSettings
 import dev.liquid.vault.core.designsystem.KitGroup
 import dev.liquid.vault.core.designsystem.KitScaffold
 import dev.liquid.vault.core.designsystem.KitScreenInfo
@@ -74,6 +75,7 @@ import dev.liquid.vault.diag.Prefs
 import dev.liquid.vault.diag.Reports
 import dev.liquid.vault.diag.Runner
 import dev.liquid.vault.id
+import dev.liquid.vault.settings.SettingsStore
 import dev.liquid.vault.shell.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
@@ -144,7 +146,7 @@ fun DiagnosticsScreen(host: Host, refresh: StateFlow<Int>, onClose: () -> Unit) 
                     scope.launch {
                         val text = withContext(Dispatchers.IO) { Reports.build(context, includeOtherSide = true) }
                         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Liquid Vault report", text))
-                        Toast.makeText(context, "Report copied (${text.lines().size} lines)", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Report copied (${text.lines().size} lines${if (SettingsStore.get(VaultSettings.ReportNames)) ", with file names" else ", file names hidden"})", Toast.LENGTH_SHORT).show()
                         DebugLog.event("Screen", "report copied (${text.length} characters)")
                     }
                 }) { Text("Copy report") }

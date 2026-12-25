@@ -5,7 +5,7 @@
   "kind": "Android app",
   "design": "citadel",
   "repo": "snietsk6205/liquid_vault",
-  "status": "Phase 4 (design), release 0.6.0",
+  "status": "Phase 5 (launcher integration, the Vault half), 0.7.0 not released",
   "package_path": "dev/liquid/vault",
   "links": []
  },
@@ -166,7 +166,8 @@
     "core/common/Report.kt",
     "diag/Store.kt",
     "diag/LogFile.kt",
-    "core/common/Changelog.kt"
+    "core/common/Changelog.kt",
+    "core/common/Names.kt"
    ],
    "area": "diag",
    "utility": true
@@ -235,6 +236,17 @@
    "area": "core"
   },
   {
+   "id": "l_door",
+   "level": 2,
+   "name": "Launcher's door",
+   "short": "Door",
+   "what": "Lets Liquid Launcher see, pause, resume and lock the Vault, and nobody else.",
+   "files": [
+    "door/LauncherDoor.kt"
+   ],
+   "area": "core"
+  },
+  {
    "id": "l_apps",
    "level": 2,
    "name": "App actions",
@@ -269,6 +281,18 @@
    "area": "files"
   },
   {
+   "id": "l_asks",
+   "level": 2,
+   "name": "Refused apps",
+   "short": "Asks",
+   "what": "Turns an app the bridge refused into a question, and your answer into an access rule.",
+   "files": [
+    "core/common/AccessAsks.kt",
+    "rules/Asks.kt"
+   ],
+   "area": "files"
+  },
+  {
    "id": "l_own",
    "level": 2,
    "name": "Own-files control",
@@ -288,7 +312,20 @@
    "files": [
     "files/Sources.kt",
     "files/Transfers.kt",
-    "files/Shares.kt"
+    "files/Shares.kt",
+    "files/Incoming.kt"
+   ],
+   "area": "files"
+  },
+  {
+   "id": "l_twins",
+   "level": 2,
+   "name": "Twin folders",
+   "short": "Twins",
+   "what": "Remembers pairs of folders and brings what is new in the first to the second, deleting nothing.",
+   "files": [
+    "core/common/Twins.kt",
+    "files/TwinFolders.kt"
    ],
    "area": "files"
   },
@@ -338,7 +375,8 @@
     "ui/MainActivity.kt",
     "ui/AppRoot.kt",
     "ui/Background.kt",
-    "ui/Common.kt"
+    "ui/Common.kt",
+    "ui/Wave.kt"
    ],
    "area": "look"
   },
@@ -350,6 +388,17 @@
    "what": "Thumb-first home: status pill at the top, your buttons at the bottom.",
    "files": [
     "ui/HomeScreen.kt"
+   ],
+   "area": "look"
+  },
+  {
+   "id": "s_quick",
+   "level": 3,
+   "name": "Tile and shortcuts",
+   "short": "Quick",
+   "what": "Pauses and locks the Vault from Quick Settings and from the app icon.",
+   "files": [
+    "quick/Quick.kt"
    ],
    "area": "look"
   },
@@ -387,6 +436,28 @@
    "area": "files"
   },
   {
+   "id": "s_twins",
+   "level": 3,
+   "name": "Twin folders screen",
+   "short": "Twins UI",
+   "what": "Lists your twin folders with a button to bring each up to date.",
+   "files": [
+    "ui/TwinsScreen.kt"
+   ],
+   "area": "files"
+  },
+  {
+   "id": "s_send",
+   "level": 3,
+   "name": "Send to the Vault",
+   "short": "Send",
+   "what": "The sheet other apps share files to: one tap copies them into a Vault folder or the Locked folder.",
+   "files": [
+    "ui/SendActivity.kt"
+   ],
+   "area": "files"
+  },
+  {
    "id": "s_rules",
    "level": 3,
    "name": "Rules screens",
@@ -394,6 +465,17 @@
    "what": "Set each app's access to its own and the other side's files.",
    "files": [
     "ui/RulesScreens.kt"
+   ],
+   "area": "files"
+  },
+  {
+   "id": "s_asks",
+   "level": 3,
+   "name": "Refused app cards",
+   "short": "Ask cards",
+   "what": "The cards on Home and Access rules where you allow or silence a refused app.",
+   "files": [
+    "ui/AskCards.kt"
    ],
    "area": "files"
   },
@@ -615,6 +697,74 @@
     "Boot actions wake up",
     "They read your boot options",
     "They turn wireless debugging on for Shevery"
+   ]
+  },
+  {
+   "name": "Answer a refused app",
+   "steps": [
+    [
+     "l_bridge",
+     "l_asks"
+    ],
+    [
+     "l_asks",
+     "l_channel"
+    ],
+    [
+     "s_asks",
+     "l_asks"
+    ],
+    [
+     "l_asks",
+     "d_rules"
+    ]
+   ],
+   "say": [
+    "An app is refused by the bridge",
+    "In the Vault, the question crosses the channel",
+    "You see it on Home and tap Allow",
+    "Your answer becomes an access rule"
+   ]
+  },
+  {
+   "name": "Bring a twin folder up to date",
+   "steps": [
+    [
+     "s_twins",
+     "l_twins"
+    ],
+    [
+     "l_twins",
+     "l_files"
+    ],
+    [
+     "l_files",
+     "l_channel"
+    ]
+   ],
+   "say": [
+    "You tap Bring up to date",
+    "Twin folders compares both sides",
+    "The file engine copies what is new",
+    "Vault files travel through the channel"
+   ]
+  },
+  {
+   "name": "Pause the Vault from the launcher",
+   "steps": [
+    [
+     "l_door",
+     "l_apps"
+    ],
+    [
+     "l_apps",
+     "sys_users"
+    ]
+   ],
+   "say": [
+    "Liquid Launcher asks at its door",
+    "App actions pause the Vault",
+    "Android turns the Vault's quiet mode on"
    ]
   }
  ],

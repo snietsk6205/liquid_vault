@@ -469,7 +469,7 @@ private fun usable(s: Setting<*>): Boolean = when (s) {
 
 /** What an option needs once it is on: the reminder needs Android's permission to post notifications. */
 private fun afterSet(context: Context, s: Setting<*>, value: Any) {
-    if (s == VaultSettings.BootRemindShell && value == true &&
+    if ((s == VaultSettings.BootRemindShell || s == VaultSettings.AskRefused) && value == true &&
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
     ) {
         (context as? android.app.Activity)?.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7301)
@@ -657,6 +657,8 @@ private fun VaultAndShellPage(host: Host, values: Map<String, Any>) {
         enabled = vaultState != null,
     ) { on -> scope.launch { context.say(VaultControl.setIconVisible(on)); local++ } }
     if (vaultState == null) Hint("The Vault copy does not answer: there is no Vault yet, or it is paused.")
+    KitSection("When an app is refused")
+    SettingRow(VaultSettings.AskRefused, values)
     KitSection("When the phone starts")
     SettingRow(VaultSettings.BootWirelessDebugging, values)
     if (!canWriteSecure) {

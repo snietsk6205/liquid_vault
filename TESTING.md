@@ -4,6 +4,62 @@ One section per phase gate. Do the steps in order; each says what you should see
 (fish shell) with the phone on USB (or wireless) debugging; everything else is taps. When you are done, send me the
 report (the last step of each section) and anything that surprised you (a screenshot helps).
 
+## 0.7.0 — Refused apps, twins, sending, the wave (not released yet)
+
+About 20 minutes, with your Vault as it is. Note the step number if something looks or feels different.
+
+1. Install 0.7.0 over 0.6.0, then open Liquid Vault once:
+
+   ```fish
+   adb install -r ~/Downloads/LiquidVault-0.7.0-build*.apk
+   ```
+
+### The wave
+
+2. Tap **Pause** on Home. A ring runs out from your finger at once, not a second later, and the background behind it
+   turns cold. Tap **Resume**: the colour comes back the same way.
+3. Is the ring smooth, and does the pill's glass bend it as it passes? This only shows on the phone.
+
+### Refused apps
+
+4. In Access rules, give a personal app **None**, then use that app to open a file through the **Liquid Vault** place of
+   the file picker. It is refused; Home shows a card about it, with what it wanted.
+5. Tap **Allow reading**, then open the file again: it opens. In Access rules, the app now has that one folder.
+6. Tap **Tell me with a notification, too** under a card, allow notifications, and repeat with another app: the
+   notification has Allow. From the lock screen, Allow must ask you to unlock first.
+
+### Twin folders
+
+7. In Files, hold a small folder, **Keep a twin…**, choose the Vault and **In here**. It is copied.
+8. Change one file in the first folder. Home › **Twin folders** › **Bring up to date**: only that file comes over, and
+   the older one is beside it as "name (before …)".
+
+### Send to the Vault
+
+9. In Gallery, share a photo to **Send to the Vault** and tap a folder. Then look for it in Files › Vault.
+10. Do it with several photos, once to **The Locked folder**, and once with the Vault paused (it offers to resume).
+
+### Several apps, tile, shortcuts
+
+11. In Apps › Personal apps, hold one, tap two more, **Copy to the Vault**. With the shell on, nothing asks; with it off,
+    Android asks for each, one after the other.
+12. Add the tile **The Vault** to Quick Settings and pause and resume with it. Hold the app's icon: four shortcuts.
+
+### The launcher's door
+
+13. The door must be shut to the PC (the first command says Permission Denial or SecurityException), and the launcher
+    must not have the permission yet, as it does not ask for it (the second prints nothing):
+
+    ```fish
+    adb shell content call --uri content://dev.liquid.vault.launcher --method state
+    adb shell dumpsys package dev.liquid.launcher | grep dev.liquid.vault.permission.CONTROL
+    ```
+
+### Send the report
+
+14. Scroll Files, Apps and Home for a minute. Then Diagnostics › **Copy report**: it must say **File names: hidden**,
+    and your file names must be •••. Send it to me: its Smoothness lines tell whether the cheaper glass helped.
+
 ## 0.6.0 — The pills (release 0.6.0)
 
 About 20 minutes. Keep your Vault as it is. Each step says what to do and what you should see; if something looks

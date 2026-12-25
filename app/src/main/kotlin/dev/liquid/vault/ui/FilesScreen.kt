@@ -109,12 +109,14 @@ import dev.liquid.vault.core.designsystem.kitLoneCard
 import dev.liquid.vault.core.designsystem.squishOn
 import dev.liquid.vault.diag.Host
 import dev.liquid.vault.files.FileSources
+import dev.liquid.vault.files.Incoming
 import dev.liquid.vault.files.LockedGate
 import dev.liquid.vault.files.RawSource
 import dev.liquid.vault.files.Shares
 import dev.liquid.vault.files.TransferJob
 import dev.liquid.vault.files.TransferService
 import dev.liquid.vault.files.Transfers
+import dev.liquid.vault.files.TwinStore
 import dev.liquid.vault.settings.SettingsStore
 import dev.liquid.vault.settings.observe
 import dev.liquid.vault.shell.Shell
@@ -167,7 +169,7 @@ private fun crumbs(side: FileSide, path: String): List<Pair<String, String>> {
 }
 
 /** Copy to or move to: what is being sent, from where. */
-private data class SendRequest(val from: FileSide, val items: List<FileItem>, val move: Boolean)
+private data class SendRequest(val from: FileSide, val items: List<FileItem>, val move: Boolean, val twin: Boolean = false)
 
 /** A folder's listing, with the place and folder it is of (so a refresh keeps the rows while it reads). */
 private data class Listing(val key: String, val result: Result<List<FileItem>>)
@@ -264,7 +266,7 @@ fun FilesScreen(host: Host, tick: Int, onBack: () -> Unit) {
             val dir = path
             scope.launch {
                 busy = if (uris.size == 1) "Importing a file…" else "Importing ${uris.size} files…"
-                val outcome = importInto(context, at, dir, uris)
+                val outcome = Incoming.copy(context, at, dir, uris, picked = true)
                 busy = null
                 context.say(outcome)
                 refresh++
@@ -425,6 +427,9 @@ fun FilesScreen(host: Host, tick: Int, onBack: () -> Unit) {
                 if (!item.isDir) add(MenuItem("Share", LauncherIcons.Share) { context.say(Shares.share(host.activity, side, listOf(item))) })
                 add(MenuItem("Copy to…", LauncherIcons.Copy) { sending = SendRequest(side, listOf(item), move = false) })
                 add(MenuItem("Move to…", LauncherIcons.Move) { sending = SendRequest(side, listOf(item), move = true) })
+                if (item.isDir && (side == FileSide.PERSONAL || side == FileSide.VAULT)) {
+                    add(MenuItem("Keep a twin…", LauncherIcons.Layers) { sending = SendRequest(side, listOf(item), move = false, twin = true) })
+                }
                 add(MenuItem("Rename", LauncherIcons.Edit) { renaming = item })
                 add(MenuItem("Select", LauncherIcons.CheckCircle) { if (selected.none { it.path == item.path }) selected.add(item) })
                 add(MenuDivider)
@@ -535,6 +540,18 @@ fun FilesScreen(host: Host, tick: Int, onBack: () -> Unit) {
         DestinationChooser(request, host = host, onDismiss = { sending = null }) { toSide, toDir ->
             sending = null
             selected.clear()
+            if (request.twin) {
+                // The twin has the folder's own name, in the place you chose; one already there is used as it is.
+                val folder = request.items.single()
+                TwinStore.add(context, request.from, folder.path, toSide, StoragePaths.child(toDir, folder.name)).fold(
+                    {
+                        context.say(Outcome(true, "${folder.name} has a twin: Home › Twin folders brings it up to date"))
+                        TransferService.start(context, it)
+                    },
+                    { context.say(Outcome(false, it.message ?: "not possible")) },
+                )
+                return@DestinationChooser
+            }
             val problem = request.items.firstNotNullOfOrNull { TransferRules.problem(request.from, it.path, it.isDir, toSide, toDir, request.move) }
             if (problem != null) context.say(Outcome(false, problem))
             else TransferService.start(context, TransferJob(request.from, request.items, toSide, toDir, request.move))
@@ -658,7 +675,7 @@ private fun SelectionActions(one: Boolean, onCopy: () -> Unit, onMove: () -> Uni
 }
 
 @Composable
-private fun PillAction(icon: Int, label: String, danger: Boolean = false, onClick: () -> Unit) {
+internal fun PillAction(icon: Int, label: String, danger: Boolean = false, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val tint = if (danger) scheme.error else scheme.onSurface
@@ -754,34 +771,6 @@ private fun LockedCard(why: String, onUnlock: () -> Unit) {
     }
 }
 
-/** Brings files from another app (Android's picker) into the folder you are in; a name that is taken gets a free one. */
-private suspend fun importInto(context: Context, side: FileSide, dir: String, uris: List<Uri>): Outcome = withContext(Dispatchers.IO) {
-    val source = FileSources.of(side)
-    var done = 0
-    var problem: String? = null
-    for (uri in uris) {
-        runCatching {
-            val asked = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst()) c.getString(0) else null
-            }
-            val name = (asked ?: uri.lastPathSegment ?: "imported").replace('/', '_').replace('\u0000', '_').trim().let {
-                if (StoragePaths.validName(it)) it else "imported file"
-            }
-            val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
-            val target = source.createFile(dir, name, mime)
-            val input = context.contentResolver.openInputStream(uri) ?: error("the other app gave nothing to read")
-            input.use { i -> source.openWrite(target).use { o -> i.copyTo(o) } }
-            done++
-        }.onFailure { problem = it.asEvidence() }
-    }
-    DebugLog.event("Files", "imported $done of ${uris.size} file${if (uris.size == 1) "" else "s"} into ${side.label}")
-    when {
-        problem == null -> Outcome(true, if (done == 1) "1 file imported" else "$done files imported")
-        done == 0 -> Outcome(false, "Not imported: $problem")
-        else -> Outcome(false, "$done of ${uris.size} imported; the rest: $problem")
-    }
-}
-
 /** Raw: go to a path you type (it is cleaned first: no "..", no doubled slashes). */
 @Composable
 private fun RawPathDialog(initial: String, onDismiss: () -> Unit, onGo: (String) -> Unit) {
@@ -798,7 +787,7 @@ private fun RawPathDialog(initial: String, onDismiss: () -> Unit, onGo: (String)
 
 /** How the current copy or move is going, with Cancel (or Close once it has finished). */
 @Composable
-private fun TransferCard(p: dev.liquid.vault.files.TransferProgress) {
+internal fun TransferCard(p: dev.liquid.vault.files.TransferProgress) {
     Column(Modifier.fillMaxWidth().kitLoneCard().padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(if (p.finished) p.message else p.title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = if (p.finished && !p.ok) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
         if (!p.finished) {
@@ -841,10 +830,10 @@ private fun DestinationChooser(request: SendRequest, host: Host, onDismiss: () -
         value = null
         if (!needsUnlock) value = withContext(Dispatchers.IO) { runCatching { FileSources.of(toSide).list(dir).filter { it.isDir }.map { it.name } } }
     }
-    val sides = FileSide.entries.filter { it != FileSide.RAW || Shell.unavailableReason() == null }
+    val sides = if (request.twin) listOf(FileSide.PERSONAL, FileSide.VAULT) else FileSide.entries.filter { it != FileSide.RAW || Shell.unavailableReason() == null }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${if (request.move) "Move" else "Copy"} ${if (request.items.size == 1) request.items[0].name else "${request.items.size} items"} to") },
+        title = { Text(if (request.twin) "Where should ${request.items[0].name}'s twin be?" else "${if (request.move) "Move" else "Copy"} ${if (request.items.size == 1) request.items[0].name else "${request.items.size} items"} to") },
         text = {
             Column {
                 KitSegments(labels = sides.map { it.label }, selected = sides.indexOf(toSide).coerceAtLeast(0)) { toSide = sides[it] }
@@ -872,7 +861,7 @@ private fun DestinationChooser(request: SendRequest, host: Host, onDismiss: () -
                 }
             }
         },
-        confirmButton = { Button(enabled = !needsUnlock && listing?.isSuccess == true, onClick = { onChoose(toSide, dir) }) { Text(if (request.move) "Move here" else "Copy here") } },
+        confirmButton = { Button(enabled = !needsUnlock && listing?.isSuccess == true, onClick = { onChoose(toSide, dir) }) { Text(if (request.twin) "In here" else if (request.move) "Move here" else "Copy here") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

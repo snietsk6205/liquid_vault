@@ -164,6 +164,36 @@ class AutomationActivity : ComponentActivity(), Host {
                         )
                         RulesStore.put(this@AutomationActivity, rule)
                     }
+                    // 0.7.0: refused apps and your answer (D91), twin folders (D92), a file sent in (D93), the door (D90), a report (D94).
+                    "asks" -> {
+                        dev.liquid.vault.rules.Asks.load(this@AutomationActivity)
+                        if (what == "clear") dev.liquid.vault.rules.Asks.file.value.asks.forEach { dev.liquid.vault.rules.Asks.forget(this@AutomationActivity, it) }
+                        val open = dev.liquid.vault.core.common.AccessAsks.open(dev.liquid.vault.rules.Asks.file.value, RulesStore.rules(this@AutomationActivity))
+                        Outcome(true, "${open.size} open" + open.joinToString("") { " · ${it.pkg} ${it.place} ${dev.liquid.vault.core.common.AccessAsks.words(it)}" })
+                    }
+                    "ask-allow" -> {
+                        dev.liquid.vault.rules.Asks.load(this@AutomationActivity)
+                        val ask = dev.liquid.vault.rules.Asks.file.value.asks.firstOrNull { it.pkg == pkg } ?: error("no question about $pkg")
+                        dev.liquid.vault.rules.Asks.allow(this@AutomationActivity, ask, write = extras.getString("write") == "true")
+                    }
+                    "twin" -> withContext(Dispatchers.IO) {
+                        val store = dev.liquid.vault.files.TwinStore
+                        val dir = extras.getString("dir") ?: ""
+                        val to = extras.getString("todir") ?: ""
+                        store.load(this@AutomationActivity)
+                        val twin = store.twins.value.firstOrNull { it.fromDir == dir && it.toDir == to }
+                            ?: store.add(this@AutomationActivity, dev.liquid.vault.core.common.FileSide.PERSONAL, dir, dev.liquid.vault.core.common.FileSide.VAULT, to).getOrThrow()
+                        dev.liquid.vault.files.Transfers.runTwin(this@AutomationActivity, twin)
+                    }
+                    "door" -> withContext(Dispatchers.IO) {
+                        val b = contentResolver.call(android.net.Uri.parse("content://$packageName.launcher"), what ?: "state", null, null) ?: error("no answer")
+                        Outcome(b.getBoolean("ok"), "api=${b.getInt("api")} vault=${b.getBoolean("vault")} paused=${b.getBoolean("paused")} canPause=${b.getBoolean("canPause")} ${b.getString("message") ?: ""}")
+                    }
+                    "report" -> withContext(Dispatchers.IO) {
+                        val text = dev.liquid.vault.diag.Reports.build(this@AutomationActivity, includeOtherSide = true)
+                        val word = extras.getString("word") ?: ""
+                        Outcome(true, "${text.lines().size} lines, \"$word\" ${if (text.contains(word)) "is in it" else "is not in it"}")
+                    }
                     // Phase 3 (D64): the file manager's own operations, as the Files screen does them.
                     "files-list", "files-mkdir", "files-copy", "files-move", "files-rename", "files-delete", "files-share" -> withContext(Dispatchers.IO) { files(act, extras) }
                     "bridge-grant" -> {

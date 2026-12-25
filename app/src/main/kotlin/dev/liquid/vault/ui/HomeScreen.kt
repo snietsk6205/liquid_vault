@@ -137,6 +137,7 @@ fun homeButtonIcon(key: String, paused: Boolean): Int = when (key) {
     "lock" -> LauncherIcons.Lock
     "mine" -> LauncherIcons.Apps
     "rules" -> LauncherIcons.Tune
+    "twins" -> LauncherIcons.Layers
     "vpn" -> LauncherIcons.Key
     "settings" -> LauncherIcons.Settings
     "checks" -> LauncherIcons.Speed
@@ -151,7 +152,7 @@ private fun homeButtonName(key: String, s: HomeState?): String = when (key) {
 
 @Composable
 private fun homeButtonColor(key: String): Color = when (key) {
-    "files", "mine" -> personalColor()
+    "files", "mine", "twins" -> personalColor()
     "apps", "pause", "lock" -> vaultColor()
     "rules" -> RulesPink
     "vpn" -> VpnGreen
@@ -225,6 +226,8 @@ fun HomeScreen(host: Host, tick: Int, open: (Screen) -> Unit) {
     var local by remember { mutableIntStateOf(0) }
     val shell by Shell.state.collectAsState()
     val queue by ActionQueueStore.queue.collectAsState()
+    remember { dev.liquid.vault.files.TwinStore.load(context) }
+    val twins by dev.liquid.vault.files.TwinStore.twins.collectAsState()
     var busy by remember { mutableStateOf<String?>(null) }
     var createFailed by remember { mutableStateOf<String?>(null) }
     var confirmDestroy by remember { mutableStateOf(false) }
@@ -240,6 +243,7 @@ fun HomeScreen(host: Host, tick: Int, open: (Screen) -> Unit) {
     }
     val buttons = observe(VaultSettings.HomeButtons)
     val names = observe(VaultSettings.HomeNames)
+    val wave = observe(VaultSettings.Wave)
     val place = when (observe(VaultSettings.HomePlace)) {
         "left" -> BarPlace.LEFT
         "right" -> BarPlace.RIGHT
@@ -266,6 +270,7 @@ fun HomeScreen(host: Host, tick: Int, open: (Screen) -> Unit) {
             "apps" -> open(Screen.APPS_VAULT)
             "mine" -> open(Screen.APPS_PERSONAL)
             "rules" -> open(Screen.RULES)
+            "twins" -> open(Screen.TWINS)
             "vpn" -> open(Screen.VPN)
             "settings" -> open(Screen.SETTINGS)
             "checks" -> open(Screen.DIAGNOSTICS)
@@ -274,11 +279,27 @@ fun HomeScreen(host: Host, tick: Int, open: (Screen) -> Unit) {
                 !s.canPause -> context.say(Outcome(false, "To pause the Vault, run once on your PC: adb shell pm grant ${context.packageName} android.permission.MODIFY_QUIET_MODE"))
                 s.paused == true -> {
                     Haptics.confirm(view)
-                    act("Resuming the Vault…") { VaultPower.setPaused(context, false) }
+                    // The wave starts under your finger, not when Android is done; if Android says no, it runs back.
+                    VaultWave.go(freeze = false, animate = wave)
+                    act("Resuming the Vault…") {
+                        try {
+                            VaultPower.setPaused(context, false)
+                        } finally {
+                            VaultWave.answered(VaultPower.paused(), wave)
+                        }
+                    }
                 }
                 s.paused == false -> {
                     Haptics.confirm(view)
-                    act("Pausing the Vault…") { VaultPower.setPaused(context, true) }
+                    // The wave starts under your finger, not when Android is done; if Android says no, it runs back.
+                    VaultWave.go(freeze = true, animate = wave)
+                    act("Pausing the Vault…") {
+                        try {
+                            VaultPower.setPaused(context, true)
+                        } finally {
+                            VaultWave.answered(VaultPower.paused(), wave)
+                        }
+                    }
                 }
             }
             "lock" -> when {
@@ -341,6 +362,15 @@ fun HomeScreen(host: Host, tick: Int, open: (Screen) -> Unit) {
                     return@PillPage
                 }
 
+                // ---- apps your rules refused, until you answer ----
+                val asks = openAsks()
+                if (s.ours && asks.isNotEmpty()) {
+                    KitSection("Refused")
+                    asks.take(2).forEach { ask -> androidx.compose.runtime.key(ask.key) { AskCard(ask) { open(Screen.RULES) } } }
+                    AskNotifyRow(host.activity, tick)
+                    if (asks.size > 2) TextButton(onClick = { open(Screen.RULES) }, modifier = Modifier.padding(horizontal = 20.dp)) { Text("${asks.size - 2} more in Access rules") }
+                }
+
                 // ---- what is going on (top) ----
                 KitSection("The Vault")
                 VaultCard(
@@ -392,6 +422,14 @@ fun HomeScreen(host: Host, tick: Int, open: (Screen) -> Unit) {
                             accent = personal,
                             value = s.personalApps?.toString(),
                             onClick = { open(Screen.APPS_PERSONAL) },
+                        )
+                        KitNavRow(
+                            title = "Twin folders",
+                            summary = "Two folders kept alike, in one tap",
+                            icon = LauncherIcons.Layers,
+                            accent = personal,
+                            value = twins.size.let { if (it == 0) null else "$it" },
+                            onClick = { open(Screen.TWINS) },
                         )
                         KitNavRow(
                             title = "Access rules",

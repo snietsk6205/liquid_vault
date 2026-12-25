@@ -2,6 +2,7 @@ package dev.liquid.vault
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import dev.liquid.vault.bridge.PersonalBridgeProvider
 import dev.liquid.vault.bridge.VaultBridgeProvider
@@ -9,6 +10,7 @@ import dev.liquid.vault.channel.ChannelToPersonalActivity
 import dev.liquid.vault.channel.ChannelToVaultActivity
 import dev.liquid.vault.core.common.DebugLog
 import dev.liquid.vault.diag.Prefs
+import dev.liquid.vault.door.LauncherDoor
 import dev.liquid.vault.vault.VaultActionActivity
 
 /**
@@ -26,9 +28,25 @@ object SideComponents {
     /** The launcher entry (an alias of MainActivity, so MainActivity itself stays startable when the icon is hidden). */
     fun launcherAlias(c: Context) = ComponentName(c.packageName, "${c.packageName}.ui.LauncherAlias")
 
+    /** Which page the app opens on (an extra of the intent that opens it). */
+    const val EXTRA_SCREEN = "dev.liquid.vault.extra.SCREEN"
+
+    /** Opens the app on [page]. Screens are named, not linked: what is below the screens does not depend on them. */
+    fun page(c: Context, page: String): Intent = Intent().setComponent(launcherAlias(c)).putExtra(EXTRA_SCREEN, page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    /** Share › Liquid Vault (D93). */
+    fun send(c: Context) = ComponentName(c.packageName, "${c.packageName}.ui.SendActivity")
+
+    /** The Quick Settings tile (D95). */
+    private fun tile(c: Context) = ComponentName(c.packageName, "${c.packageName}.quick.VaultTile")
+
     private fun personalOnly(c: Context) = listOf(
         ComponentName(c, PersonalBridgeProvider::class.java),
         ComponentName(c, ChannelToPersonalActivity::class.java),
+        // 0.7.0: the launcher's door, Share › Liquid Vault and the tile are the personal copy's.
+        ComponentName(c, LauncherDoor::class.java),
+        send(c),
+        tile(c),
     )
 
     fun apply(context: Context, side: AppSide = Env.side()) {

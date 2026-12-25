@@ -76,6 +76,8 @@ class MainActivity : ComponentActivity(), Host {
         }
         registerReceiver(profileEvents, filter, Context.RECEIVER_NOT_EXPORTED)
         if (savedInstanceState == null) handle(intent)
+        // What holding the app's icon offers (D95).
+        if (Env.side() == dev.liquid.vault.AppSide.PERSONAL) Thread { dev.liquid.vault.quick.Quick.publishShortcuts(applicationContext) }.start()
         // Phase 4: the frame meter writes late frames to the debug log, by screen (liquid-android smoothness.md).
         runCatching { window.addOnFrameMetricsAvailableListener(dev.liquid.vault.core.designsystem.FrameMeter(), android.os.Handler(android.os.Looper.getMainLooper())) }
         setContent {
@@ -144,6 +146,6 @@ class MainActivity : ComponentActivity(), Host {
 
     companion object {
         /** A page to open: one of [Screen]'s keys ("diagnostics", "apps-vault", …). */
-        const val EXTRA_SCREEN = "dev.liquid.vault.extra.SCREEN"
+        const val EXTRA_SCREEN = dev.liquid.vault.SideComponents.EXTRA_SCREEN
     }
 }

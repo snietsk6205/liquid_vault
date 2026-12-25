@@ -2,6 +2,35 @@
 
 All notable changes to Liquid Vault, newest first. Each version's section is also its release notes on GitHub.
 
+## 0.7.0 — 2026-12-25
+
+*The Vault speaks up: refused apps ask you, folders keep a twin, any app can send files in, and Pause freezes the background.*
+
+### Added
+- **Refused apps ask**: when your access rules stop an app, Home and Access rules show it, with what it wanted and
+  **Allow reading**, **Allow changes**, **Not now** or **Never**. It comes as a notification too, if you let it
+  (Settings › Vault and shell › When an app is refused). An app that wants the Locked folder never gets in with one
+  tap: its rule opens instead.
+- **Twin folders**: hold a folder in Files, choose **Keep a twin…**, and later bring its twin on the other side up to
+  date in one tap. Only new and newer files are copied. Nothing is deleted: a file that gets a newer version stays
+  beside it as "name (before 25 Dec)".
+- **Send to the Vault**: Share a file from any app, choose **Send to the Vault**, tap a folder. The folders you used
+  last come first, and the Locked folder takes files without being opened.
+- **Several apps at once**: hold an app in Apps, tap the others, then **Copy to the Vault**, **Freeze** or
+  **Unfreeze**. Where Android asks about each app, the next one comes when you have answered.
+- **The wave**: Pause sends a ring out from your finger and the background turns cold behind it; Resume brings the
+  colour back. Settings › Motion and feel turns it off.
+- **Quick Settings tile** and **shortcuts** on the app's icon: pause or resume, lock, Files, Twin folders.
+- **A door for Liquid Launcher**: it can see, pause, resume and lock the Vault. The launcher does not use it yet.
+
+### Changed
+- **Reports hide file and folder names** (•••). Settings › Files › File names in reports puts them back.
+- Liquid glass no longer blurs the wallpaper-colours background, which is soft already. It should cost less; the next
+  report's Smoothness lines will tell.
+
+### Fixed
+- An import that stops half way no longer leaves half a file behind.
+
 ## 0.6.0 — 2026-12-04
 
 *The pills: a small pill at the top, a floating pill under your thumb, and menus that open where you hold.*

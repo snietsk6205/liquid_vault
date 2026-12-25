@@ -85,3 +85,6 @@ object Env {
     fun magicOsVersion(): String? = listOf("ro.build.version.magic", "ro.magic.api.version", "ro.build.version.emui", "ro.honor.build.display.id")
         .firstNotNullOfOrNull { key -> systemProperty(key)?.let { "$key=$it" } }
 }
+
+/** Whether this phone has a Vault that Liquid Vault owns (the profile has this app in it). */
+fun profilesHaveVault(): Boolean = Env.vaultUser()?.let { it in Env.profilesWithThisApp() } == true

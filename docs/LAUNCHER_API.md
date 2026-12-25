@@ -1,7 +1,8 @@
 # The launcher's door
 
 How Liquid Launcher (or any app signed with Liquid Vault's own key) sees and controls the Vault. It is Phase 5's Vault
-half, in Liquid Vault since 0.7.0 (`door/LauncherDoor.kt`, D90). The launcher's half is not written yet.
+half, in Liquid Vault since 0.7.0 (`door/LauncherDoor.kt`, D90). The launcher's half is `VaultDoor.kt` in its repository
+(its D240), for its 0.21.0.
 
 ## Who may use it
 

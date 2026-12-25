@@ -47,13 +47,13 @@ About 20 minutes, with your Vault as it is. Note the step number if something lo
 
 ### The launcher's door
 
-13. The door must be shut to the PC (the first command says Permission Denial or SecurityException), and the launcher
-    must not have the permission yet, as it does not ask for it (the second prints nothing):
+13. The door must be shut to the PC (this says Permission Denial or SecurityException):
 
     ```fish
     adb shell content call --uri content://dev.liquid.vault.launcher --method state
-    adb shell dumpsys package dev.liquid.launcher | grep dev.liquid.vault.permission.CONTROL
     ```
+
+    The launcher's button for it comes with the launcher's 0.21.0, which is not released yet.
 
 ### Send the report
 

@@ -270,4 +270,7 @@ notification's buttons, the tile, the shortcuts, selecting several apps, and how
 **Then Med said**: "yes release 0.7.0 and add the launcher half too." So 0.7.0 is released from this branch, and the
 launcher's half is built in its own repository, on its own branch.
 
-**Exact next step**: Med tests 0.7.0 (`TESTING.md` § 0.7.0) and sends the report.
+0.7.0 is build 36 (run 51762817331, every check passed), https://github.com/snietsk6205/liquid_vault/releases/tag/v0.7.0
+
+**Exact next step**: Med tests 0.7.0 (`TESTING.md` § 0.7.0) and sends the report. The launcher's half (Pause, Resume and
+Lock on its home screen) is on the launcher's branch, for its 0.21.0.

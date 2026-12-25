@@ -54,7 +54,7 @@ fun TwinsScreen(tick: Int, onFiles: () -> Unit, onBack: () -> Unit) {
         Haptics.confirm(view)
         list.forEach { TransferService.start(context, it) }
     }
-    CompositionLocalProvider(LocalKitScreen provides KitScreenInfo(accent = vaultColor(), icon = LauncherIcons.Copy)) {
+    CompositionLocalProvider(LocalKitScreen provides KitScreenInfo(accent = vaultColor(), icon = LauncherIcons.Layers)) {
         KitScaffold(title = "Twin folders", onBack = onBack) {
             Note("Two folders you keep alike: what is new or newer in the first is brought to the second. One way, only when you ask, and nothing is ever deleted: a file that gets a newer version stays beside it as \"name (before today)\".")
             progress?.let { TransferCard(it) }
@@ -71,7 +71,7 @@ fun TwinsScreen(tick: Int, onFiles: () -> Unit, onBack: () -> Unit) {
                             Text(twin.title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
                             Text(twin.route, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
-                                if (twin.lastAt == 0L) "Not brought up to date yet" else "${DateUtils.getRelativeTimeSpanString(twin.lastAt)}: ${twin.lastWords}",
+                                if (twin.lastAt == 0L) "Not brought up to date yet" else "${if (System.currentTimeMillis() - twin.lastAt < 60_000) "Just now" else DateUtils.getRelativeTimeSpanString(twin.lastAt)}: ${twin.lastWords}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (twin.lastOk) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                             )

@@ -51,6 +51,8 @@
         android:description="@string/permission_control_description"
         android:label="@string/permission_control"
         android:protectionLevel="signature" />
+    <!-- Defining it does not give it: Liquid Vault asks for it as the launcher does, so its own test uses the same door. -->
+    <uses-permission android:name="dev.liquid.vault.permission.CONTROL" />
 
     <application
         android:name=".VaultApp"

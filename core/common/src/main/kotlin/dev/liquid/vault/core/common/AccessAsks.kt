@@ -104,14 +104,17 @@ object AccessAsks {
     /** What else allowing changes opens, in words; null when it is only this folder. */
     fun widens(existing: AppRule?, ask: AccessAsk): String? = when {
         existing == null || existing.write || existing.reach == Reach.NONE -> null
-        existing.reach == Reach.ALL -> "It reads all ${AccessRules.acrossName(ask.place).lowercase()} already: it could then change all of them."
+        existing.reach == Reach.ALL -> "It reads all ${across(ask.place)} already: it could then change all of them."
         else -> existing.folders.count { !StoragePaths.inside(it, ask.folder) }.takeIf { it > 0 }
             ?.let { "It could then change files in its other folder${if (it == 1) "" else "s"} too ($it)." }
     }
 
+    /** "personal files" or "Vault files": the Vault keeps its capital in the middle of a sentence. */
+    private fun across(place: Place): String = AccessRules.acrossName(place).let { if (it.startsWith("Vault")) it else it.lowercase() }
+
     /** "wanted to change files in Documents › Notes". */
     fun words(ask: AccessAsk): String {
-        val across = AccessRules.acrossName(ask.place).lowercase()
+        val across = across(ask.place)
         val verb = if (ask.write) "change" else "read"
         return when {
             ask.locked -> "wanted to $verb the Locked folder"
